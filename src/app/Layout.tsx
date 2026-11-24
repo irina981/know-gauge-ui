@@ -6,6 +6,7 @@ import {
   Box,
   Burger,
   Button,
+  Collapse,
   Group,
   Image,
   NavLink,
@@ -20,6 +21,8 @@ import {
   IconBooks,
   IconBuildingWarehouse,
   IconChecklist,
+  IconChevronDown,
+  IconChevronRight,
   IconClipboardCheck,
   IconInfoCircle,
   IconLogout,
@@ -27,6 +30,7 @@ import {
   IconSparkles,
   IconUsers,
 } from '@tabler/icons-react';
+import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { ColorSchemeToggle, Wordmark } from '@/shared/components';
 import { useApplyStoredTheme } from '@/shared/themePreference';
@@ -177,8 +181,31 @@ function NavHeading({ children }: { children: string }) {
  * The heading of the user's own section: "My workspace", or for a member of an organization (ADR015) the
  * organization's, e.g. "Acme Training workspace", so they always see which organization they work in.
  */
-function WorkspaceHeading({ type, name }: { type?: string; name?: string }) {
-  return <NavHeading>{type === 'ORGANIZATION' && name ? `${name} workspace` : 'My workspace'}</NavHeading>;
+function WorkspaceHeading({
+  type,
+  name,
+  expanded,
+  onToggle,
+}: {
+  type?: string;
+  name?: string;
+  /** Set (with onToggle) when the section can be collapsed: the heading then toggles it. */
+  expanded?: boolean;
+  onToggle?: () => void;
+}) {
+  const heading = (
+    <NavHeading>{type === 'ORGANIZATION' && name ? `${name} workspace` : 'My workspace'}</NavHeading>
+  );
+  if (!onToggle) return heading;
+  const Chevron = expanded ? IconChevronDown : IconChevronRight;
+  return (
+    <UnstyledButton onClick={onToggle} aria-expanded={expanded} style={{ display: 'block', width: '100%' }}>
+      <Group gap={0} wrap="nowrap" justify="space-between">
+        <Box style={{ minWidth: 0 }}>{heading}</Box>
+        <Chevron size={14} color="rgba(219,225,255,0.45)" style={{ flexShrink: 0, marginRight: 8 }} />
+      </Group>
+    </UnstyledButton>
+  );
 }
 
 /** Small links at the bottom of the sidebar. */
@@ -201,6 +228,11 @@ export function Layout() {
   // A viewer generates no tests (ADR017), so the button is not shown to them.
   const { canCreateTests } = usePermissions();
   const nav = NAV.filter((item) => !item.organizationAdminOnly || isOrganizationAdmin(me));
+  // Admins mostly work in Administration, so their own workspace starts collapsed, unless one of its pages is
+  // open. Once they toggle it, their choice holds for the session.
+  const [workspaceToggled, setWorkspaceToggled] = useState<boolean | null>(null);
+  const onWorkspacePage = pathname === '/tests/new' || nav.some(({ isActive }) => isActive(pathname));
+  const workspaceExpanded = !isAdmin || (workspaceToggled ?? onWorkspacePage);
 
   return (
     <AppShell
@@ -253,36 +285,45 @@ export function Layout() {
 
           {/* The user's own workspace; Generate test belongs to it, so it sits under the heading. */}
           <Stack gap={4}>
-            <WorkspaceHeading type={me?.tenantType} name={me?.tenantName} />
-            {canCreateTests && (
-              <Button
-                component={Link}
-                to="/tests/new"
-                variant="gradient"
-                gradient={{ from: 'brand.5', to: 'violet.5', deg: 135 }}
-                leftSection={<IconSparkles size={18} />}
-                size="md"
-                fullWidth
-                mt={4}
-                mb={8}
-                onClick={close}
-                style={{ boxShadow: '0 8px 24px rgba(121, 80, 242, 0.35)' }}
-              >
-                Generate test
-              </Button>
-            )}
-            {nav.map(({ to, label, icon: Icon, isActive }) => (
-              <NavLink
-                key={to}
-                component={Link}
-                to={to}
-                label={label}
-                className="kg-nav-link"
-                leftSection={<Icon size={20} stroke={1.6} />}
-                active={isActive(pathname)}
-                onClick={close}
-              />
-            ))}
+            <WorkspaceHeading
+              type={me?.tenantType}
+              name={me?.tenantName}
+              expanded={workspaceExpanded}
+              onToggle={isAdmin ? () => setWorkspaceToggled(!workspaceExpanded) : undefined}
+            />
+            <Collapse in={workspaceExpanded}>
+              <Stack gap={4}>
+                {canCreateTests && (
+                  <Button
+                    component={Link}
+                    to="/tests/new"
+                    variant="gradient"
+                    gradient={{ from: 'brand.5', to: 'violet.5', deg: 135 }}
+                    leftSection={<IconSparkles size={18} />}
+                    size="md"
+                    fullWidth
+                    mt={4}
+                    mb={8}
+                    onClick={close}
+                    style={{ boxShadow: '0 8px 24px rgba(121, 80, 242, 0.35)' }}
+                  >
+                    Generate test
+                  </Button>
+                )}
+                {nav.map(({ to, label, icon: Icon, isActive }) => (
+                  <NavLink
+                    key={to}
+                    component={Link}
+                    to={to}
+                    label={label}
+                    className="kg-nav-link"
+                    leftSection={<Icon size={20} stroke={1.6} />}
+                    active={isActive(pathname)}
+                    onClick={close}
+                  />
+                ))}
+              </Stack>
+            </Collapse>
           </Stack>
 
           <Box mt="auto" className="kg-sidebar-card">
