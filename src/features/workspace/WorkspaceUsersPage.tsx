@@ -28,6 +28,7 @@ import {
 } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useMe } from '@/api/account';
+import { useViewedWorkspace } from '@/app/viewedWorkspace';
 import {
   useInviteToOrganization,
   useOrganizationInvitations,
@@ -45,27 +46,32 @@ import { INVITABLE_ROLES, ROLES, roleLabel } from '@/shared/roles';
 
 /**
  * The people of an organization workspace, for its tenant admins (ADR016): who works in it with which roles, and
- * the invitations that bring more, each as admin, user or viewer.
+ * the invitations that bring more, each as admin, user or viewer. An admin viewing another workspace (ADR013) sees
+ * the same lists, read-only, for any workspace type.
  */
 export function WorkspaceUsersPage() {
   const { data: me } = useMe();
+  const viewed = useViewedWorkspace();
   const [inviting, { open, close }] = useDisclosure(false);
+  const workspaceName = viewed ? viewed.name : me?.tenantName;
   return (
     <>
       <PageHeader
-        eyebrow={me?.tenantName ? `${me.tenantName} workspace` : 'Workspace'}
+        eyebrow={`${workspaceName ? `${workspaceName} workspace` : 'Workspace'}${viewed ? ' · read-only' : ''}`}
         title="Users"
         description="The people who work in this workspace, their roles, and the invitations to it."
         icon={IconUsers}
         actions={
-          <Button variant="gradient" leftSection={<IconUserPlus size={18} />} onClick={open}>
-            Invite people
-          </Button>
+          viewed ? null : (
+            <Button variant="gradient" leftSection={<IconUserPlus size={18} />} onClick={open}>
+              Invite people
+            </Button>
+          )
         }
       />
       <Stack gap="xl">
-        <UsersSection myId={me?.userId} />
-        <InvitationsSection />
+        <UsersSection myId={viewed ? undefined : me?.userId} />
+        <InvitationsSection readOnly={!!viewed} />
       </Stack>
       <Modal opened={inviting} onClose={close} title="Invite people" size="lg" centered>
         <InviteForm onDone={close} />
@@ -132,7 +138,7 @@ function UsersSection({ myId }: { myId?: number }) {
   );
 }
 
-function InvitationsSection() {
+function InvitationsSection({ readOnly }: { readOnly: boolean }) {
   const { data: invitations, isLoading, error } = useOrganizationInvitations();
   const resend = useResendOrganizationInvitation();
   const revoke = useRevokeOrganizationInvitation();
@@ -149,7 +155,9 @@ function InvitationsSection() {
       {pending && pending.length === 0 && (
         <Paper p="md">
           <EmptyState title="No open invitations" icon={IconMailForward}>
-            Invite people to work in this workspace as an admin, a user or a viewer.
+            {readOnly
+              ? 'Nobody has been invited to this workspace and not joined yet.'
+              : 'Invite people to work in this workspace as an admin, a user or a viewer.'}
           </EmptyState>
         </Paper>
       )}
@@ -163,7 +171,7 @@ function InvitationsSection() {
                   <Table.Th>Role</Table.Th>
                   <Table.Th>Status</Table.Th>
                   <Table.Th>Last sent</Table.Th>
-                  <Table.Th />
+                  {!readOnly && <Table.Th />}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -181,60 +189,62 @@ function InvitationsSection() {
                     <Table.Td>
                       <Text size="sm">{inv.sentAt ? formatDateTime(inv.sentAt) : '—'}</Text>
                     </Table.Td>
-                    <Table.Td>
-                      <Group gap={4} justify="flex-end" wrap="nowrap">
-                        <CopyButton value={inv.link ?? ''}>
-                          {({ copied, copy }) => (
-                            <Tooltip label={copied ? 'Copied' : 'Copy the link'}>
-                              <ActionIcon
-                                variant="subtle"
-                                color={copied ? 'teal' : undefined}
-                                onClick={copy}
-                                aria-label="Copy the link"
-                              >
-                                {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
-                        </CopyButton>
-                        <Tooltip label="Send the link again">
-                          <ActionIcon
-                            variant="subtle"
-                            aria-label={`Resend the invitation to ${inv.email}`}
-                            loading={resend.isPending && resend.variables === inv.id}
-                            onClick={() =>
-                              resend.mutate(inv.id!, {
-                                onSuccess: (r) =>
-                                  notifications.show(
-                                    r.sendError
-                                      ? { color: 'red', title: 'Not sent', message: r.sendError }
-                                      : { color: 'teal', message: `Invitation sent to ${r.email}` },
-                                  ),
-                              })
-                            }
-                          >
-                            <IconMailForward size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Revoke: the link stops working">
-                          <ActionIcon
-                            variant="subtle"
-                            color="red"
-                            aria-label={`Revoke the invitation to ${inv.email}`}
-                            onClick={() =>
-                              confirmDelete({
-                                title: 'Revoke invitation',
-                                message: `Revoke the invitation to ${inv.email}? Their link stops working.`,
-                                confirmLabel: 'Revoke',
-                                onConfirm: () => revoke.mutate(inv.id!),
-                              })
-                            }
-                          >
-                            <IconTrash size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
+                    {!readOnly && (
+                      <Table.Td>
+                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                          <CopyButton value={inv.link ?? ''}>
+                            {({ copied, copy }) => (
+                              <Tooltip label={copied ? 'Copied' : 'Copy the link'}>
+                                <ActionIcon
+                                  variant="subtle"
+                                  color={copied ? 'teal' : undefined}
+                                  onClick={copy}
+                                  aria-label="Copy the link"
+                                >
+                                  {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+                          </CopyButton>
+                          <Tooltip label="Send the link again">
+                            <ActionIcon
+                              variant="subtle"
+                              aria-label={`Resend the invitation to ${inv.email}`}
+                              loading={resend.isPending && resend.variables === inv.id}
+                              onClick={() =>
+                                resend.mutate(inv.id!, {
+                                  onSuccess: (r) =>
+                                    notifications.show(
+                                      r.sendError
+                                        ? { color: 'red', title: 'Not sent', message: r.sendError }
+                                        : { color: 'teal', message: `Invitation sent to ${r.email}` },
+                                    ),
+                                })
+                              }
+                            >
+                              <IconMailForward size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip label="Revoke: the link stops working">
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              aria-label={`Revoke the invitation to ${inv.email}`}
+                              onClick={() =>
+                                confirmDelete({
+                                  title: 'Revoke invitation',
+                                  message: `Revoke the invitation to ${inv.email}? Their link stops working.`,
+                                  confirmLabel: 'Revoke',
+                                  onConfirm: () => revoke.mutate(inv.id!),
+                                })
+                              }
+                            >
+                              <IconTrash size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        </Group>
+                      </Table.Td>
+                    )}
                   </Table.Tr>
                 ))}
               </Table.Tbody>

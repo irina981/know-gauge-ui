@@ -93,6 +93,7 @@ const router = createBrowserRouter([
                   { path: 'tests/:testId', element: <TestReviewPage /> },
                   { path: 'attempts', element: <AttemptsPage /> },
                   { path: 'attempts/:attemptId', element: <AttemptPage /> },
+                  { path: 'users', element: <WorkspaceUsersPage /> },
                 ],
               },
             ],

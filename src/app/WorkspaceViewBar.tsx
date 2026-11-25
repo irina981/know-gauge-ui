@@ -1,5 +1,12 @@
 import { Button, Group, Tabs, Text, ThemeIcon } from '@mantine/core';
-import { IconArrowLeft, IconBooks, IconChecklist, IconClipboardCheck, IconEye } from '@tabler/icons-react';
+import {
+  IconArrowLeft,
+  IconBooks,
+  IconChecklist,
+  IconClipboardCheck,
+  IconEye,
+  IconUsers,
+} from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 /** The pages of another user's workspace (ADR013): the admin's own pages, read-only. */
@@ -7,11 +14,12 @@ const PAGES = [
   { path: '/library', label: 'Library', icon: IconBooks },
   { path: '/tests', label: 'Tests', icon: IconChecklist },
   { path: '/attempts', label: 'Attempts', icon: IconClipboardCheck },
+  { path: '/users', label: 'Users', icon: IconUsers },
 ];
 
 /**
  * Above every page of another user's workspace (ADR013): whose it is, that it is read-only, its Library / Tests /
- * Attempts tabs, and the way back. The sidebar stays the admin's own.
+ * Attempts / Users tabs, and the way back. The sidebar stays the admin's own.
  */
 export function WorkspaceViewBar({ name, basePath }: { name: string; basePath: string }) {
   const { pathname } = useLocation();
