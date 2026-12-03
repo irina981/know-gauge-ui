@@ -15,6 +15,9 @@ import { queryClient } from './queryClient';
 /** Where Keycloak sends the browser back after signing in. Registered as a redirect URI of the client. */
 const CALLBACK_PATH = '/auth/callback';
 
+/** Opens the user's start page (StartPage): the page after signing in when they wanted no certain one. */
+export const START_PATH = '/start';
+
 /** The page to open after signing in, carried through Keycloak in the OIDC state. */
 interface SignInState {
   returnTo?: string;
@@ -72,7 +75,7 @@ export interface Session {
   email?: string;
   /** Right after signing in: the page the user wanted before (from the OIDC state). */
   returnTo?: string;
-  /** Opens Keycloak's sign-in page; afterwards the app opens `returnTo` (default: the Library). */
+  /** Opens Keycloak's sign-in page; afterwards the app opens `returnTo` (default: the start page). */
   signIn: (returnTo?: string) => void;
   /** Opens Keycloak's registration page directly. */
   signUp: (returnTo?: string) => void;

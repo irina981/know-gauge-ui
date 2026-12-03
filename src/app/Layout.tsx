@@ -208,6 +208,28 @@ function WorkspaceHeading({
   );
 }
 
+/**
+ * Whether an admin left their own workspace open in the sidebar. Kept in this browser, per user: several may sign in
+ * from it. Without storage (private mode, blocked site data) it simply starts collapsed.
+ */
+const workspaceOpenedKey = (userId?: number) => `kg-sidebar-workspace-opened-${userId}`;
+
+function wasWorkspaceOpened(userId?: number) {
+  try {
+    return localStorage.getItem(workspaceOpenedKey(userId)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function rememberWorkspaceOpened(userId: number | undefined, opened: boolean) {
+  try {
+    localStorage.setItem(workspaceOpenedKey(userId), String(opened));
+  } catch {
+    // Not remembered: it starts collapsed next time.
+  }
+}
+
 /** Small links at the bottom of the sidebar. */
 const SIDEBAR_LINKS = [
   { label: 'Privacy', href: PRIVACY_URL },
@@ -228,11 +250,16 @@ export function Layout() {
   // A viewer generates no tests (ADR017), so the button is not shown to them.
   const { canCreateTests } = usePermissions();
   const nav = NAV.filter((item) => !item.organizationAdminOnly || isOrganizationAdmin(me));
-  // Admins mostly work in Administration, so their own workspace starts collapsed, unless one of its pages is
-  // open. Once they toggle it, their choice holds for the session.
-  const [workspaceToggled, setWorkspaceToggled] = useState<boolean | null>(null);
-  const onWorkspacePage = pathname === '/tests/new' || nav.some(({ isActive }) => isActive(pathname));
-  const workspaceExpanded = !isAdmin || (workspaceToggled ?? onWorkspacePage);
+  // Admins mostly work in Administration, so their own workspace starts collapsed. Only its heading opens or
+  // closes it, never navigation, and the choice is kept for the next sign-in.
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const workspaceOpened = toggled ?? (!!me && wasWorkspaceOpened(me.userId));
+  // Closed until the account is known, so an admin doesn't see it open first.
+  const workspaceExpanded = !!me && (!isAdmin || workspaceOpened);
+  const toggleWorkspace = () => {
+    setToggled(!workspaceOpened);
+    rememberWorkspaceOpened(me?.userId, !workspaceOpened);
+  };
 
   return (
     <AppShell
@@ -289,7 +316,7 @@ export function Layout() {
               type={me?.tenantType}
               name={me?.tenantName}
               expanded={workspaceExpanded}
-              onToggle={isAdmin ? () => setWorkspaceToggled(!workspaceExpanded) : undefined}
+              onToggle={isAdmin ? toggleWorkspace : undefined}
             />
             <Collapse in={workspaceExpanded}>
               <Stack gap={4}>

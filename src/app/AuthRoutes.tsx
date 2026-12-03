@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AuthProvider } from 'react-oidc-context';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { isOrganizationAdmin, useMe } from '@/api/account';
-import { userManager, useSession } from './auth';
+import { START_PATH, userManager, useSession } from './auth';
 
 /** Keeps the signed-in user (sign-in on); passes children through unchanged when sign-in is off. */
 export function KgAuthProvider({ children }: { children: ReactNode }) {
@@ -72,11 +72,21 @@ export function RequireOrganizationAdmin() {
   return <Outlet />;
 }
 
+/**
+ * Where a user starts after signing in, unless they wanted a certain page: admins at the list of workspaces, everyone
+ * else at their Library.
+ */
+export function StartPage() {
+  const { data: me, isPending } = useMe();
+  if (isPending) return <FullPageLoader />;
+  return <Navigate to={me?.roles?.includes('ADMIN') ? '/admin/workspaces' : '/library'} replace />;
+}
+
 /** Keycloak redirects here after signing in; the provider exchanges the code, then this opens the wanted page. */
 export function AuthCallbackPage() {
   const session = useSession();
   if (session.isLoading) return <FullPageLoader />;
   if (!session.isAuthenticated) return <Navigate to="/" replace />;
   const returnTo = session.returnTo;
-  return <Navigate to={returnTo && returnTo.startsWith('/') ? returnTo : '/library'} replace />;
+  return <Navigate to={returnTo && returnTo.startsWith('/') ? returnTo : START_PATH} replace />;
 }

@@ -13,7 +13,7 @@ import {
 } from '@mantine/core';
 import { IconLogin2, IconSparkles, IconUserPlus } from '@tabler/icons-react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useSession } from '@/app/auth';
+import { START_PATH, useSession } from '@/app/auth';
 import { AboutContent } from '@/features/about/AboutPage';
 import { ColorSchemeToggle, Wordmark } from '@/shared/components';
 import { SiteFooter } from './SiteFooter';
@@ -29,7 +29,7 @@ export function HomePage() {
   // Set by RequireAuth when a signed-out user opened an app page: open it after signing in.
   const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
 
-  if (!session.enabled) return <Navigate to="/library" replace />;
+  if (!session.enabled) return <Navigate to={START_PATH} replace />;
   if (session.isLoading) {
     return (
       <Center mih="100vh">
@@ -37,7 +37,7 @@ export function HomePage() {
       </Center>
     );
   }
-  if (session.isAuthenticated) return <Navigate to={returnTo ?? '/library'} replace />;
+  if (session.isAuthenticated) return <Navigate to={returnTo ?? START_PATH} replace />;
 
   const signIn = () => session.signIn(returnTo);
   const signUp = () => session.signUp(returnTo);

@@ -27,7 +27,9 @@ import {
   RequireAdmin,
   RequireAuth,
   RequireOrganizationAdmin,
+  StartPage,
 } from './AuthRoutes';
+import { START_PATH } from './auth';
 import { Layout } from './Layout';
 import { queryClient } from './queryClient';
 import { theme } from './theme';
@@ -54,6 +56,7 @@ const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      { path: START_PATH, element: <StartPage /> },
       {
         element: <Layout />,
         children: [
@@ -98,7 +101,7 @@ const router = createBrowserRouter([
               },
             ],
           },
-          { path: '*', element: <Navigate to="/library" replace /> },
+          { path: '*', element: <Navigate to={START_PATH} replace /> },
         ],
       },
     ],
