@@ -415,7 +415,7 @@ export interface paths {
     };
     /**
      * List the workspace's invitations
-     * @description Oldest first, with the role each gives and whether it was delivered and accepted.
+     * @description Oldest first, with the role each gives and whether it was delivered and accepted. An ADMIN reads those of any workspace with X-KG-Tenant (ADR013).
      */
     get: operations['tenantInvitations'];
     put?: never;
@@ -882,7 +882,7 @@ export interface paths {
     };
     /**
      * List the workspace's users
-     * @description The users of the current organization workspace with their roles, by name.
+     * @description The users of the current organization workspace with their roles, by name. An ADMIN reads those of any workspace with X-KG-Tenant (ADR013).
      */
     get: operations['tenantUsers'];
     put?: never;
@@ -1449,6 +1449,11 @@ export interface components {
        * @example 7
        */
       createdBy?: number;
+      /**
+       * @description That user's name, else email; null when unknown
+       * @example Ana Petrovic
+       */
+      createdByName?: string;
       /**
        * @description True when the caller may not change the test: a viewer, a TENANT_USER for a test someone else created, or an ADMIN viewing another workspace (ADR013, ADR017)
        * @example false
@@ -2732,6 +2737,12 @@ export interface components {
        * @example gpt-4.1-mini
        */
       generationModel?: string;
+      /**
+       * Format: int32
+       * @description The most questions a new test may ask for; null for no limit
+       * @example 20
+       */
+      maxQuestionCount?: number;
     };
     /** @description A user of the current organization workspace, as its tenant admins see them (ADR016) */
     TenantUserDto: {
@@ -2752,6 +2763,40 @@ export interface components {
        * @description When the user was last seen; null if never
        */
       lastSeenAt?: string;
+      /** @description What the user did and used in this workspace this month */
+      usage?: components['schemas']['UserUsageDto'];
+    };
+    /** @description What one user did and used in their tenant in the current calendar month (UTC) */
+    UserUsageDto: {
+      /**
+       * Format: int64
+       * @description Tests the user created
+       */
+      tests?: number;
+      /**
+       * Format: int64
+       * @description Questions the AI wrote for the user's tests
+       */
+      questions?: number;
+      /**
+       * Format: int64
+       * @description Attempts participants submitted on the user's tests
+       */
+      submittedAttempts?: number;
+      /**
+       * Format: int64
+       * @description Input tokens of the user's AI calls, embeddings included
+       */
+      llmInputTokens?: number;
+      /**
+       * Format: int64
+       * @description Output tokens of the user's AI calls
+       */
+      llmOutputTokens?: number;
+      /** @description What they cost in US dollars; models in unpricedModels not included */
+      llmCostUsd?: number;
+      /** @description Models the user used that have no token price yet */
+      unpricedModels?: string[];
     };
     /** @description What a participant sees before starting a test from a link */
     PublicTestDto: {
@@ -2884,12 +2929,12 @@ export interface components {
       submittedAttempts?: number;
       /**
        * Format: int64
-       * @description LLM input tokens of question writing and checking this month
+       * @description Input tokens of the tenant's AI calls this month, embeddings included
        */
       llmInputTokens?: number;
       /**
        * Format: int64
-       * @description LLM output tokens of question writing and checking this month
+       * @description Output tokens of the tenant's AI calls this month
        */
       llmOutputTokens?: number;
       /** @description What this month's LLM tokens cost in US dollars, with the token prices an admin set; models in unpricedModels not included */
@@ -2906,6 +2951,8 @@ export interface components {
        * @description Bytes of documents the tenant may keep; null for no limit. An upload over it is refused
        */
       storageLimitBytes?: number;
+      /** @description The current user's own part; null when nobody is signed in */
+      mine?: components['schemas']['UserUsageDto'];
     };
     /** @description How many ingested documents a topic holds directly (sub-topics are counted separately) */
     TopicDocumentCountDto: {

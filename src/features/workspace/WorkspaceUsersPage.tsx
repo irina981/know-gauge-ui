@@ -40,9 +40,11 @@ import { InvitationStatus } from '@/features/admin/WorkspaceInvitationsModal';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { confirmDelete } from '@/shared/confirm';
 import { countUnique, parseEmails } from '@/shared/emails';
-import { formatDateTime } from '@/shared/format';
+import { formatDateTime, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
 import { INVITABLE_ROLES, ROLES, roleLabel } from '@/shared/roles';
+
+const numberFormat = new Intl.NumberFormat();
 
 /**
  * The people of an organization workspace, for its tenant admins (ADR016): who works in it with which roles, and
@@ -86,12 +88,14 @@ function UsersSection({ myId }: { myId?: number }) {
   if (error || !users) return <ErrorAlert error={error} title="Could not load the users" />;
   return (
     <Paper p={0}>
-      <Table.ScrollContainer minWidth={560}>
+      <Table.ScrollContainer minWidth={760}>
         <Table verticalSpacing="sm" horizontalSpacing="md">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Name</Table.Th>
               <Table.Th>Roles</Table.Th>
+              <Table.Th ta="right">Tests this month</Table.Th>
+              <Table.Th ta="right">AI tokens this month</Table.Th>
               <Table.Th>Last seen</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -124,6 +128,21 @@ function UsersSection({ myId }: { myId?: number }) {
                   </Table.Td>
                   <Table.Td>
                     <RoleBadges roles={user.roles} />
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    <Text size="sm">
+                      {numberFormat.format(
+                        (user.usage?.llmInputTokens ?? 0) + (user.usage?.llmOutputTokens ?? 0),
+                      )}
+                    </Text>
+                    {!!user.usage?.llmCostUsd && (
+                      <Text size="xs" c="dimmed">
+                        {formatUsd(user.usage.llmCostUsd)}
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : '—'}</Text>

@@ -129,6 +129,9 @@ export function GenerateTestPage() {
   const [advancedOpen, { toggle: toggleAdvanced }] = useDisclosure(false);
 
   const presetTopic = searchParams.get('topicId');
+  const { data: defaults } = useTestDefaults();
+  // The workspace's limit (ADR014); without one the form still stops somewhere.
+  const maxQuestions = defaults ? (defaults.maxQuestionCount ?? 100) : undefined;
   const form = useForm<FormValues>({
     initialValues: {
       name: '',
@@ -155,7 +158,12 @@ export function GenerateTestPage() {
         values.source === 'topics' && v.length === 0 ? 'Pick at least one topic' : null,
       documentIds: (v, values) =>
         values.source === 'documents' && v.length === 0 ? 'Pick at least one document' : null,
-      questionCount: (v) => (Number(v) >= 1 ? null : 'At least 1 question'),
+      questionCount: (v) =>
+        Number(v) < 1
+          ? 'At least 1 question'
+          : maxQuestions && Number(v) > maxQuestions
+            ? `At most ${maxQuestions} questions`
+            : null,
       focusQuery: (v, values) =>
         values.coverageMode === 'FOCUSED' && !v.trim() ? 'Describe what the questions should be about' : null,
     },
@@ -163,11 +171,13 @@ export function GenerateTestPage() {
 
   // Start from the workspace's own defaults (Workspace settings, else the system values) once they load, for every
   // field the user has not changed yet. The values above only fill the form until then.
-  const { data: defaults } = useTestDefaults();
   useEffect(() => {
     if (!defaults) return;
     const fromServer: Partial<FormValues> = {
-      questionCount: defaults.questionCount ?? undefined,
+      questionCount:
+        defaults.questionCount != null
+          ? Math.min(defaults.questionCount, defaults.maxQuestionCount ?? defaults.questionCount)
+          : undefined,
       difficulty: defaults.difficulty ?? undefined,
       answerCardinality: defaults.answerCardinality ?? undefined,
       coverageMode: defaults.coverageMode ?? undefined,
@@ -354,7 +364,13 @@ export function GenerateTestPage() {
                 <NumberInput
                   label="Number of questions"
                   min={1}
-                  max={50}
+                  max={maxQuestions}
+                  description={
+                    defaults?.maxQuestionCount
+                      ? `Up to ${defaults.maxQuestionCount} in this workspace`
+                      : undefined
+                  }
+                  inputWrapperOrder={['label', 'input', 'description', 'error']}
                   {...form.getInputProps('questionCount')}
                 />
                 <Select label="Difficulty" data={DIFFICULTIES} {...form.getInputProps('difficulty')} />

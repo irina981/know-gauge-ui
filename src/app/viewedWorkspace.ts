@@ -7,6 +7,8 @@ import { createContext, useCallback, useContext } from 'react';
 export interface ViewedWorkspace {
   tenantId: number;
   name: string;
+  /** PERSONAL or ORGANIZATION. */
+  type?: string;
   /** Prefix of this workspace's pages, e.g. `/admin/workspaces/11`. */
   basePath: string;
 }

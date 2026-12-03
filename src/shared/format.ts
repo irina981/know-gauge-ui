@@ -20,6 +20,13 @@ export function formatDuration(from?: string | null, to?: string | null): string
   return m ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
 }
 
+const usdFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
+
+/** Dollars with cents; amounts below a cent are shown as "< $0.01" rather than $0.00. */
+export function formatUsd(value: number): string {
+  return value > 0 && value < 0.01 ? '< ' + usdFormat.format(0.01) : usdFormat.format(value);
+}
+
 /** File name without extension, used as the default document title. */
 export function titleFromFileName(name: string): string {
   return name

@@ -25,7 +25,7 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isGenerating, useDeleteTest, useTests } from '@/api/tests';
-import { usePermissions } from '@/api/account';
+import { useMe, usePermissions } from '@/api/account';
 import { useViewedWorkspace, useWorkspacePath } from '@/app/viewedWorkspace';
 import { topicPathLabel, useTopicTree } from '@/api/topics';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader, StatTile, StatusBadge } from '@/shared/components';
@@ -38,7 +38,7 @@ import { useTableLayout, type TableColumn } from '@/shared/table/useTableLayout'
 import { useNow } from '@/shared/useNow';
 import type { TestDto } from '@/api/types';
 
-type ColumnKey = 'id' | 'name' | 'status' | 'questions' | 'settings' | 'generated';
+type ColumnKey = 'id' | 'name' | 'status' | 'questions' | 'settings' | 'createdBy' | 'generated';
 
 /** The test's name always shows. */
 const COLUMNS: TableColumn<ColumnKey>[] = [
@@ -47,8 +47,11 @@ const COLUMNS: TableColumn<ColumnKey>[] = [
   { key: 'status', label: 'Status', width: 150, min: 100 },
   { key: 'questions', label: 'Questions', width: 120, min: 80 },
   { key: 'settings', label: 'Settings', width: 200, min: 100 },
+  // Organizations only: in a personal workspace every test is the owner's.
+  { key: 'createdBy', label: 'Created by', width: 170, min: 100 },
   { key: 'generated', label: 'Generated', width: 190, min: 120 },
 ];
+const PERSONAL_COLUMNS = COLUMNS.filter((c) => c.key !== 'createdBy');
 
 /** The last column, with Share and Delete, keeps its width. */
 const ACTIONS_WIDTH = 140;
@@ -73,6 +76,8 @@ const sortValue = (t: TestDto, key: ColumnKey): SortValue => {
       return t.questionCount;
     case 'settings':
       return settingsLabel(t);
+    case 'createdBy':
+      return t.createdByName;
     case 'generated':
       return generatedAt(t);
   }
@@ -100,7 +105,13 @@ export function TestsPage() {
   const questionTotal =
     allTests?.filter((t) => t.status !== 'FAILED').reduce((sum, t) => sum + (t.questionCount ?? 0), 0) ?? 0;
 
-  const layout = useTableLayout({ storageKey: 'kg.tests', columns: COLUMNS, actionsWidth: ACTIONS_WIDTH });
+  const { data: me } = useMe();
+  const organization = (viewed ? viewed.type : me?.tenantType) === 'ORGANIZATION';
+  const layout = useTableLayout({
+    storageKey: 'kg.tests',
+    columns: organization ? COLUMNS : PERSONAL_COLUMNS,
+    actionsWidth: ACTIONS_WIDTH,
+  });
   const { shown } = layout;
   const { sort, changeSort } = useSort<ColumnKey>({ key: 'id', ascending: false });
   const [search, setSearch] = useState('');
@@ -112,8 +123,8 @@ export function TestsPage() {
   // The search matches the name, the number or the topics a test was generated from.
   const matches = (t: TestDto) =>
     !debouncedSearch ||
-    [t.name, `#${t.id}`, String(t.id), sourceLabel(t)].some((text) =>
-      text?.toLowerCase().includes(debouncedSearch),
+    [t.name, `#${t.id}`, String(t.id), sourceLabel(t), organization ? t.createdByName : undefined].some(
+      (text) => text?.toLowerCase().includes(debouncedSearch),
     );
   const sorted = sortRows((tests ?? []).filter(matches), sort, sortValue);
   // A new filter, order or page size starts at the first page.
@@ -171,7 +182,7 @@ export function TestsPage() {
       <Group gap="sm" mb="md" align="flex-end">
         <TextInput
           label="Search"
-          placeholder="Name, number or topic"
+          placeholder={organization ? 'Name, number, topic or creator' : 'Name, number or topic'}
           leftSection={<IconSearch size={16} />}
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
@@ -248,6 +259,13 @@ export function TestsPage() {
                         <Table.Td>
                           <Text size="sm" truncate={layout.truncate}>
                             {settingsLabel(t)}
+                          </Text>
+                        </Table.Td>
+                      )}
+                      {organization && shown('createdBy') && (
+                        <Table.Td>
+                          <Text size="sm" truncate={layout.truncate} title={t.createdByName}>
+                            {t.createdByName ?? '—'}
                           </Text>
                         </Table.Td>
                       )}

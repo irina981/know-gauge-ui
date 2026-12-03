@@ -42,6 +42,7 @@ export function WorkspaceScope() {
   const viewed: ViewedWorkspace = {
     tenantId,
     name: tenant.name ?? `Workspace ${tenantId}`,
+    type: tenant.type,
     basePath: `/admin/workspaces/${tenantId}`,
   };
   return (

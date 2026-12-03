@@ -43,7 +43,7 @@ import type { ThemePreference } from '@/api/types';
 import { useSession } from '@/app/auth';
 import { config } from '@/app/config';
 import { ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
-import { formatBytes } from '@/shared/format';
+import { formatBytes, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
 import { SUPPORT_EMAIL } from '@/shared/siteLinks';
 import { useThemePreference } from '@/shared/themePreference';
@@ -348,13 +348,44 @@ function Stat({
 
 const numberFormat = new Intl.NumberFormat();
 const count = (value?: number) => numberFormat.format(value ?? 0);
-const usdFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
-/** Dollars with cents; amounts below a cent are shown as "< $0.01" rather than $0.00. */
-const usd = (value: number) =>
-  value > 0 && value < 0.01 ? '< ' + usdFormat.format(0.01) : usdFormat.format(value);
 
+/** A bar of how much of a limit is used: yellow from 80%, red at the limit. */
+function LimitBar({ used, limit, label }: { used: number; limit: number; label: string }) {
+  const share = Math.min(100, (used / limit) * 100);
+  return (
+    <Progress
+      value={share}
+      color={share >= 100 ? 'red' : share >= 80 ? 'yellow' : 'teal'}
+      size="sm"
+      mt={8}
+      aria-label={`${Math.round(share)}% of ${label} used`}
+    />
+  );
+}
+
+/** What the tokens cost, with the token prices an admin set (System settings). */
+function CostDetail({ costUsd, unpriced }: { costUsd: number; unpriced: string[] }) {
+  return (
+    <>
+      <Text span display="block" size="sm" fw={600} c="var(--mantine-color-text)" mt={4}>
+        {formatUsd(costUsd)} spent
+      </Text>
+      {unpriced.length > 0 && (
+        <Text span display="block" size="xs" c="dimmed">
+          Not included: {unpriced.join(', ')} (no price set)
+        </Text>
+      )}
+    </>
+  );
+}
+
+/**
+ * What was used this month. In an organization the numbers are the user's own part; what the limits count, the whole
+ * workspace's storage and tokens, is shown apart, because everyone shares it.
+ */
 function UsageTab() {
   const { data: usage, isLoading, error } = useUsage();
+  const { data: me } = useMe();
   if (isLoading) return <PageLoader />;
   if (error || !usage) return <ErrorAlert error={error} title="Could not load your usage" />;
 
@@ -363,107 +394,127 @@ function UsageTab() {
     year: 'numeric',
     timeZone: 'UTC',
   });
+  const shared = me?.tenantType === 'ORGANIZATION';
+  const mine = shared ? usage.mine : undefined;
+  const own = mine ?? usage;
+  const ownTokens = (own.llmInputTokens ?? 0) + (own.llmOutputTokens ?? 0);
   const tokens = (usage.llmInputTokens ?? 0) + (usage.llmOutputTokens ?? 0);
   const limit = usage.llmTokenLimit ?? null;
-  const usedShare = limit ? Math.min(100, (tokens / limit) * 100) : 0;
-  const unpriced = usage.unpricedModels ?? [];
+  const storage = usage.storageBytes ?? 0;
   const storageLimit = usage.storageLimitBytes ?? null;
-  const storageShare = storageLimit ? Math.min(100, ((usage.storageBytes ?? 0) / storageLimit) * 100) : 0;
 
-  return (
-    <Stack gap="lg">
-      <Section
-        title="Your library"
-        description="What you keep in My library. The shared library is not counted."
-      >
-        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
-          <Stat icon={IconFolders} tone="doc" label="Topics" value={count(usage.topics)} />
-          <Stat
-            icon={IconFileText}
-            tone="doc"
-            label="Documents"
-            value={count(usage.documents)}
-            detail={`${count(usage.ingestedDocuments)} ready for tests`}
-          />
-          <Stat
-            icon={IconFileText}
-            tone="doc"
-            label="Storage"
-            value={formatBytes(usage.storageBytes)}
-            detail={storageLimit ? `of ${formatBytes(storageLimit)}` : undefined}
-            extra={
-              storageLimit ? (
-                <Progress
-                  value={storageShare}
-                  color={storageShare >= 100 ? 'red' : storageShare >= 80 ? 'yellow' : 'teal'}
-                  size="sm"
-                  mt={8}
-                  aria-label={`${Math.round(storageShare)}% of the storage used`}
-                />
-              ) : undefined
-            }
-          />
-        </SimpleGrid>
-      </Section>
+  const storageStat = (
+    <Stat
+      icon={IconFileText}
+      tone="doc"
+      label="Storage"
+      value={formatBytes(storage)}
+      detail={storageLimit ? `of ${formatBytes(storageLimit)}` : undefined}
+      extra={storageLimit ? <LimitBar used={storage} limit={storageLimit} label="the storage" /> : undefined}
+    />
+  );
 
-      <Section
-        title={`This month · ${month}`}
-        description="Counts reset on the first day of each month (UTC)."
-      >
-        <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
-          <Stat icon={IconSparkles} tone="ai" label="Tests" value={count(usage.tests)} />
-          <Stat
-            icon={IconSparkles}
-            tone="ai"
-            label="Questions"
-            value={count(usage.questions)}
-            detail="written by the AI, regenerations included"
-          />
-          <Stat
-            icon={IconClipboardCheck}
-            tone="people"
-            label="Attempts"
-            value={count(usage.submittedAttempts)}
-            detail="submitted by participants"
-          />
+  const library = (
+    <Section
+      title={shared ? `${me?.tenantName} workspace` : 'Your library'}
+      description={
+        shared
+          ? 'Everyone in the workspace shares these and their limits.'
+          : 'What you keep in My library. The shared library is not counted.'
+      }
+    >
+      <SimpleGrid cols={shared ? { base: 1, xs: 2, lg: 4 } : { base: 1, xs: 3 }} spacing="md">
+        <Stat icon={IconFolders} tone="doc" label="Topics" value={count(usage.topics)} />
+        <Stat
+          icon={IconFileText}
+          tone="doc"
+          label="Documents"
+          value={count(usage.documents)}
+          detail={`${count(usage.ingestedDocuments)} ready for tests`}
+        />
+        {storageStat}
+        {shared && (
           <Stat
             icon={IconChartBar}
             tone="check"
-            label="AI tokens"
+            label="AI tokens this month"
             value={count(tokens)}
-            detail={
-              <>
-                {limit ? `of ${count(limit)} this month` : 'writing and checking questions'}
-                {/* What the tokens cost, with the token prices an admin set (System settings). */}
-                <Text span display="block" size="sm" fw={600} c="var(--mantine-color-text)" mt={4}>
-                  {usd(usage.llmCostUsd ?? 0)} spent
-                </Text>
-                {unpriced.length > 0 && (
-                  <Text span display="block" size="xs" c="dimmed">
-                    Not included: {unpriced.join(', ')} (no price set)
-                  </Text>
-                )}
-              </>
-            }
-            extra={
-              limit ? (
-                <Progress
-                  value={usedShare}
-                  color={usedShare >= 100 ? 'red' : usedShare >= 80 ? 'yellow' : 'teal'}
-                  size="sm"
-                  mt={8}
-                  aria-label={`${Math.round(usedShare)}% of the monthly AI tokens used`}
-                />
-              ) : undefined
-            }
+            detail={limit ? `of ${count(limit)}` : undefined}
+            extra={limit ? <LimitBar used={tokens} limit={limit} label="the monthly AI tokens" /> : undefined}
           />
-        </SimpleGrid>
+        )}
+      </SimpleGrid>
+    </Section>
+  );
+
+  const activity = (
+    <Section
+      title={shared ? `Your usage · ${month}` : `This month · ${month}`}
+      description="Counts reset on the first day of each month (UTC)."
+    >
+      <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
+        <Stat
+          icon={IconSparkles}
+          tone="ai"
+          label="Tests"
+          value={count(own.tests)}
+          detail={shared ? 'created by you' : undefined}
+        />
+        <Stat
+          icon={IconSparkles}
+          tone="ai"
+          label="Questions"
+          value={count(own.questions)}
+          detail={shared ? 'written by the AI for your tests' : 'written by the AI, regenerations included'}
+        />
+        <Stat
+          icon={IconClipboardCheck}
+          tone="people"
+          label="Attempts"
+          value={count(own.submittedAttempts)}
+          detail={shared ? 'submitted on your tests' : 'submitted by participants'}
+        />
+        <Stat
+          icon={IconChartBar}
+          tone="check"
+          label="AI tokens"
+          value={count(ownTokens)}
+          detail={
+            <>
+              {!shared && limit ? `of ${count(limit)} this month` : 'tests and document processing'}
+              <CostDetail costUsd={own.llmCostUsd ?? 0} unpriced={own.unpricedModels ?? []} />
+            </>
+          }
+          extra={
+            !shared && limit ? (
+              <LimitBar used={ownTokens} limit={limit} label="the monthly AI tokens" />
+            ) : undefined
+          }
+        />
+      </SimpleGrid>
+      {!shared && (
         <Text size="xs" c="dimmed" mt="md">
           {limit
             ? `Each workspace may use ${count(limit)} AI tokens per month.`
             : 'The free beta has no limits yet. Monthly allowances will show here once they apply.'}
         </Text>
-      </Section>
+      )}
+    </Section>
+  );
+
+  return (
+    <Stack gap="lg">
+      {shared ? (
+        <>
+          {activity}
+          {library}
+        </>
+      ) : (
+        <>
+          {library}
+          {activity}
+        </>
+      )}
     </Stack>
   );
 }
