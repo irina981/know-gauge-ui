@@ -5,8 +5,9 @@ import { authEnabled, config } from './config';
 import { queryClient } from './queryClient';
 
 /**
- * Sign-in through Keycloak (OIDC, Authorization Code + PKCE). The login, registration and password pages are
- * Keycloak's, in the KnowGauge theme (keycloak-theme/). The app only redirects there and keeps the tokens.
+ * Sign-in through Keycloak (OIDC, Authorization Code + PKCE). The login and password pages are Keycloak's, in the
+ * KnowGauge theme (src/login/). The app only redirects there and keeps the tokens. Creating an account starts on our
+ * own page, SIGN_UP_PATH.
  * The components that use this (provider, route guard, callback page) are in AuthRoutes.tsx.
  *
  * With sign-in off (no OIDC authority configured, see config.ts) everything here is a no-op and every page is open.
@@ -17,6 +18,9 @@ const CALLBACK_PATH = '/auth/callback';
 
 /** Opens the user's start page (StartPage): the page after signing in when they wanted no certain one. */
 export const START_PATH = '/start';
+
+/** Creating an account (SignUpPage). */
+export const SIGN_UP_PATH = '/sign-up';
 
 /** The page to open after signing in, carried through Keycloak in the OIDC state. */
 interface SignInState {
@@ -55,8 +59,15 @@ async function getAccessToken(): Promise<string | undefined> {
   return user?.access_token;
 }
 
-/** The session ended (the API answered 401 to a signed-in user): sign in again and come back to this page. */
+/**
+ * The session ended (the API answered 401 to a signed-in user): sign in again and come back to this page. Someone who
+ * only opened the home page was sent to the start page by the dead session; they get the home page back.
+ */
 function signInAgain() {
+  if (window.location.pathname === START_PATH || window.location.pathname === '/') {
+    void userManager?.removeUser().then(() => window.location.replace('/'));
+    return;
+  }
   const returnTo = window.location.pathname + window.location.search;
   void userManager?.signinRedirect({ state: { returnTo } satisfies SignInState });
 }
@@ -77,8 +88,6 @@ export interface Session {
   returnTo?: string;
   /** Opens Keycloak's sign-in page; afterwards the app opens `returnTo` (default: the start page). */
   signIn: (returnTo?: string) => void;
-  /** Opens Keycloak's registration page directly. */
-  signUp: (returnTo?: string) => void;
   /** Ends the Keycloak session too and comes back to the home page. */
   signOut: () => void;
 }
@@ -94,9 +103,6 @@ function useOidcSession(): Session {
     email: profile?.email,
     returnTo: (auth.user?.state as SignInState | undefined)?.returnTo,
     signIn: (returnTo) => void auth.signinRedirect({ state: { returnTo } satisfies SignInState }),
-    // prompt=create (OIDC "Initiating User Registration"): Keycloak shows its registration form.
-    signUp: (returnTo) =>
-      void auth.signinRedirect({ prompt: 'create', state: { returnTo } satisfies SignInState }),
     signOut: () => {
       queryClient.clear();
       void auth.signoutRedirect();
@@ -112,7 +118,6 @@ function useNoSession(): Session {
     isLoading: false,
     isAuthenticated: true,
     signIn: noop,
-    signUp: noop,
     signOut: noop,
   };
 }

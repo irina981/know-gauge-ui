@@ -470,6 +470,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/public/sign-up': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create an account
+     * @description If the email may sign up and has no account yet, it gets a link to confirm the address and choose a password. The answer is the same either way, so it tells nothing about the email.
+     */
+    post: operations['signUp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/public/invitations/{invitationToken}/attempt': {
     parameters: {
       query?: never;
@@ -2191,6 +2211,18 @@ export interface components {
       scorePercent?: number;
       /** @description Questions to answer; once scored, with chosenOptions and correct (correctOptions and explanation stay empty) */
       questions?: components['schemas']['AttemptQuestionDto'][];
+    };
+    /** @description Who wants an account. The password is chosen through the emailed link, never sent here */
+    SignUpInput: {
+      /** @example Ana */
+      firstName: string;
+      /** @example Petrovic */
+      lastName: string;
+      /**
+       * Format: email
+       * @example ana@example.com
+       */
+      email: string;
     };
     /** @description Starts the attempt of a personal invitation. The email is the invited address and cannot be changed */
     StartInvitationAttemptInput: {
@@ -4348,6 +4380,49 @@ export interface operations {
         content: {
           '*/*': components['schemas']['PublicAttemptDto'];
         };
+      };
+    };
+  };
+  signUp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SignUpInput'];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing or invalid name or email */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sign-up is not configured */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

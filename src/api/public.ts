@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap } from './client';
+import { api, postJson, unwrap } from './client';
 import type { SubmitAttemptInput } from './types';
 
 /**
@@ -80,5 +80,13 @@ export function useSubmitPublicAttempt(attemptToken: string) {
       ),
     onSuccess: (attempt) => queryClient.setQueryData(publicKeys.attempt(attemptToken), attempt),
     onError: () => queryClient.invalidateQueries({ queryKey: publicKeys.attempt(attemptToken) }),
+  });
+}
+
+/** Creating an account (ADR018). Accepted whatever the email is; a link to choose the password follows by email. */
+export function useSignUp() {
+  return useMutation({
+    mutationFn: (body: { firstName: string; lastName: string; email: string }) =>
+      postJson<void>('/api/public/sign-up', body),
   });
 }

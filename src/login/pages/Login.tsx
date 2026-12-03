@@ -3,18 +3,19 @@ import { IconLogin2 } from '@tabler/icons-react';
 import type { PageProps } from 'keycloakify/login/pages/PageProps';
 import { useState } from 'react';
 import type { I18n } from '../i18n';
+import { homeUrl } from '../homeUrl';
 import type { KcContext } from '../KcContext';
 
 /** Keycloak's sign-in form (login.ftl). Field names and the form action are Keycloak's. */
 export default function Login(props: PageProps<Extract<KcContext, { pageId: 'login.ftl' }>, I18n>) {
   const { kcContext, i18n, Template, doUseDefaultCss, classes } = props;
-  const { realm, url, usernameHidden, login, auth, registrationDisabled, messagesPerField, social } =
-    kcContext;
+  const { realm, url, usernameHidden, login, auth, messagesPerField, social } = kcContext;
   const [submitting, setSubmitting] = useState(false);
 
   const hasError = messagesPerField.existsError('username', 'password');
   const error = hasError ? messagesPerField.getFirstError('username', 'password') : undefined;
-  const canRegister = realm.password && realm.registrationAllowed && !registrationDisabled;
+  // Accounts are created on KnowGauge's own page (ADR018), not on Keycloak's.
+  const home = homeUrl(kcContext);
   const providers = social?.providers ?? [];
 
   return (
@@ -28,9 +29,9 @@ export default function Login(props: PageProps<Extract<KcContext, { pageId: 'log
       displayMessage={!hasError}
       headerNode="Sign in to KnowGauge"
       infoNode={
-        canRegister ? (
+        home ? (
           <>
-            New to KnowGauge? <Anchor href={url.registrationUrl}>Create an account</Anchor>
+            New to KnowGauge? <Anchor href={`${home.replace(/\/+$/, '')}/sign-up`}>Create an account</Anchor>
           </>
         ) : undefined
       }

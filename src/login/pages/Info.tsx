@@ -10,6 +10,9 @@ export default function Info(props: PageProps<Extract<KcContext, { pageId: 'info
   const { kcContext, i18n, Template, doUseDefaultCss, classes } = props;
   const { message, messageHeader, requiredActions, skipLink, pageRedirectUri, actionUri } = kcContext;
 
+  // The emailed sign-up link (ADR018): confirming the address and choosing a password are still to come.
+  const stepsLeft = requiredActions != null && requiredActions.length > 0;
+
   // Where to go next: back to the app, or on to the next step Keycloak asks for.
   const next = skipLink
     ? undefined
@@ -29,13 +32,19 @@ export default function Info(props: PageProps<Extract<KcContext, { pageId: 'info
       classes={classes}
       documentTitle="KnowGauge"
       displayMessage={false}
-      headerNode={messageHeader ? i18n.advancedMsgStr(messageHeader) : 'All set'}
+      headerNode={
+        messageHeader
+          ? i18n.advancedMsgStr(messageHeader)
+          : stepsLeft
+            ? 'Finish setting up your account'
+            : 'All set'
+      }
     >
       <Stack gap="md">
         <Text>
           <span dangerouslySetInnerHTML={{ __html: kcSanitize(message.summary) }} />
         </Text>
-        {requiredActions && requiredActions.length > 0 && (
+        {stepsLeft && (
           <List size="sm">
             {requiredActions.map((action) => (
               <List.Item key={action}>{i18n.advancedMsgStr(`requiredAction.${action}`)}</List.Item>

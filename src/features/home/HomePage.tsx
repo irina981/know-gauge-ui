@@ -12,20 +12,21 @@ import {
   Title,
 } from '@mantine/core';
 import { IconLogin2, IconSparkles, IconUserPlus } from '@tabler/icons-react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { START_PATH, useSession } from '@/app/auth';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { SIGN_UP_PATH, START_PATH, useSession } from '@/app/auth';
 import { AboutContent } from '@/features/about/AboutPage';
 import { ColorSchemeToggle, Wordmark } from '@/shared/components';
 import { SiteFooter } from './SiteFooter';
 
 /**
- * The public home page (`/`): what KnowGauge is (the About content), with Sign in and Create account. Both open the
- * KnowGauge-styled Keycloak pages and come back to the app. Signed-in users, and everyone when sign-in is off, go
- * straight to the Library.
+ * The public home page (`/`): what KnowGauge is (the About content), with Sign in (the KnowGauge-styled Keycloak
+ * page, which comes back to the app) and Create account (our sign-up page). Signed-in users, and everyone when sign-in is off, go
+ * straight to their start page.
  */
 export function HomePage() {
   const session = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
   // Set by RequireAuth when a signed-out user opened an app page: open it after signing in.
   const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
 
@@ -40,7 +41,7 @@ export function HomePage() {
   if (session.isAuthenticated) return <Navigate to={returnTo ?? START_PATH} replace />;
 
   const signIn = () => session.signIn(returnTo);
-  const signUp = () => session.signUp(returnTo);
+  const signUp = () => navigate(SIGN_UP_PATH);
 
   return (
     <Box mih="100vh">

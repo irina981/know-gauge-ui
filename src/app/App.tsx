@@ -12,6 +12,8 @@ import { PublicLayout } from '@/features/public/PublicLayout';
 import { PublicAttemptPage, PublicResultsPage } from '@/features/public/PublicAttemptPage';
 import { InvitationPage, SharedLinkPage } from '@/features/public/StartTestPage';
 import { JoinWorkspacePage } from '@/features/public/JoinWorkspacePage';
+import { AuthLayout } from '@/features/public/AuthLayout';
+import { SignUpCompletePage, SignUpPage } from '@/features/public/SignUpPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SystemSettingsPage } from '@/features/admin/SystemSettingsPage';
 import { WorkspacesPage } from '@/features/admin/WorkspacesPage';
@@ -50,6 +52,14 @@ const router = createBrowserRouter([
       { path: 'r/:token', element: <PublicResultsPage /> },
       // Workspace invitations (ADR015): shown before signing in, accepted after.
       { path: 'join/:token', element: <JoinWorkspacePage /> },
+    ],
+  },
+  // Creating an account (ADR018): our form; the emailed link sets the password on Keycloak's page.
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: 'sign-up', element: <SignUpPage /> },
+      { path: 'sign-up/complete', element: <SignUpCompletePage /> },
     ],
   },
   // The app itself: needs a signed-in user (when sign-in is on).

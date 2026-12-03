@@ -6,7 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/account';
 import { ApiError } from '@/api/client';
 import { useAcceptWorkspaceInvitation, useWorkspaceInvitationPreview } from '@/api/workspaces';
-import { useSession } from '@/app/auth';
+import { SIGN_UP_PATH, useSession } from '@/app/auth';
 import { ErrorAlert, PageLoader } from '@/shared/components';
 
 const KIND: Record<string, string> = { PERSONAL: 'personal workspace', ORGANIZATION: 'organization' };
@@ -67,7 +67,10 @@ export function JoinWorkspacePage() {
           with <b>{invitation.email}</b> to accept.
         </Text>
         <Group>
-          <Button variant="gradient" onClick={() => session.signUp(returnTo)}>
+          <Button
+            variant="gradient"
+            onClick={() => navigate(SIGN_UP_PATH, { state: { email: invitation.email } })}
+          >
             Create account
           </Button>
           <Button variant="default" onClick={() => session.signIn(returnTo)}>
