@@ -25,10 +25,11 @@ export function SettingInput({
   onChange: (value: string) => void;
 }) {
   const label: ReactNode = (
-    <Group gap={6}>
+    // One line, even when label and tag together are wider than the input below.
+    <Group gap={6} wrap="nowrap" w="max-content" style={{ whiteSpace: 'nowrap' }}>
       <span>{setting.label}</span>
       {draft !== '' && (
-        <Badge size="xs" variant="light" color="violet">
+        <Badge size="xs" variant="light" color="violet" style={{ flexShrink: 0 }}>
           Own value
         </Badge>
       )}
