@@ -1529,6 +1529,12 @@ export interface components {
       readOnly?: boolean;
       /** @description True when the topic belongs to the shared library (a LIBRARY tenant), whoever is asking */
       shared?: boolean;
+      /**
+       * Format: int64
+       * @description The shared library (LIBRARY tenant) the topic belongs to; null for the caller's own topics
+       * @example 1
+       */
+      libraryTenantId?: number;
       /** @description Direct child topics */
       children?: components['schemas']['TopicDto'][];
     };

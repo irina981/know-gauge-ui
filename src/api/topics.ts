@@ -38,6 +38,7 @@ async function fetchTopicTree(): Promise<TopicTree> {
       position: topic.position ?? undefined,
       readOnly: topic.readOnly ?? false,
       shared: topic.shared ?? false,
+      libraryId: topic.libraryTenantId ?? undefined,
       children: [],
     });
   }

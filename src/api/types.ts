@@ -49,6 +49,8 @@ export interface TopicNode {
   readOnly: boolean;
   /** Belongs to the shared library, whoever is asking (an admin may still change it): groups the Library tree. */
   shared: boolean;
+  /** The shared library it belongs to, undefined for the user's own topics. */
+  libraryId?: number;
   children: TopicNode[];
 }
 

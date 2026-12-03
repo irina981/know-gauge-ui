@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Badge,
+  Box,
   Button,
   Center,
   Group,
@@ -225,7 +226,7 @@ export function LibraryPage() {
                     : 'Your own topics and documents. Only you and KnowGauge admins can see them.'}
             </Text>
           )}
-          {tree && libraryRoots.length === 0 && (
+          {tree && !editingLibraries && libraryRoots.length === 0 && (
             <EmptyState title="No topics yet" icon={IconFolders}>
               {viewed
                 ? 'This library has no topics yet.'
@@ -236,7 +237,42 @@ export function LibraryPage() {
                     : 'Create a topic with New topic to upload your own PDFs.'}
             </EmptyState>
           )}
-          {tree && libraryRoots.length > 0 && (
+          {/* An admin sees every shared library by name, also the ones without topics yet. */}
+          {tree && editingLibraries && (
+            <ScrollArea className="kg-topic-scroll" scrollbars="y" type="auto" offsetScrollbars>
+              {editingLibraries.map(({ id, name }) => {
+                const roots = libraryRoots.filter((t) => t.libraryId === id);
+                return (
+                  <Box key={id} pb="sm">
+                    <Group gap={6} wrap="nowrap" justify="space-between" px={6}>
+                      <Text size="xs" fw={700} c="dimmed" truncate title={name}>
+                        {name}
+                      </Text>
+                      <Tooltip label={`New topic in ${name}`}>
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          size="sm"
+                          aria-label={`New topic in ${name}`}
+                          onClick={() => setFormTarget({ mode: 'create', libraryId: id })}
+                        >
+                          <IconPlus size={14} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </Group>
+                    {roots.length > 0 ? (
+                      <TopicTree roots={roots} selectedId={selectedId} onSelect={select} />
+                    ) : (
+                      <Text size="sm" c="dimmed" px={6} py={4}>
+                        No topics yet
+                      </Text>
+                    )}
+                  </Box>
+                );
+              })}
+            </ScrollArea>
+          )}
+          {tree && !editingLibraries && libraryRoots.length > 0 && (
             <ScrollArea className="kg-topic-scroll" scrollbars="y" type="auto" offsetScrollbars>
               <TopicTree roots={libraryRoots} selectedId={selectedId} onSelect={select} />
             </ScrollArea>

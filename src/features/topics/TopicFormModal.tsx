@@ -9,10 +9,11 @@ import { LibrarySelect } from './LibrarySelect';
 /**
  * One dialog for both "new topic" and "rename topic":
  *  - mode "create": `parent` preselects the parent topic; the user can pick another one or clear it
- *    (no parent = new root topic).
+ *    (no parent = new root topic); `libraryId` preselects the library of a new root topic.
  *  - mode "edit":   topic is the one being renamed.
  */
-export type TopicFormTarget = { mode: 'create'; parent?: TopicNode } | { mode: 'edit'; topic: TopicNode };
+export type TopicFormTarget =
+  { mode: 'create'; parent?: TopicNode; libraryId?: number } | { mode: 'edit'; topic: TopicNode };
 
 interface Props {
   target: TopicFormTarget | null;
@@ -77,7 +78,12 @@ export function TopicFormModal({ target, onClose, onSaved, libraries }: Props) {
             ? String(target.parent.id)
             : null,
         // With one library there is nothing to choose.
-        libraryId: libraries?.length === 1 ? String(libraries[0].id) : null,
+        libraryId:
+          target?.libraryId != null
+            ? String(target.libraryId)
+            : libraries?.length === 1
+              ? String(libraries[0].id)
+              : null,
       });
     }
     form.resetDirty();
