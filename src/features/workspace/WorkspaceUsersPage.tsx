@@ -94,8 +94,8 @@ function UsersSection({ myId }: { myId?: number }) {
             <Table.Tr>
               <Table.Th>Name</Table.Th>
               <Table.Th>Roles</Table.Th>
-              <Table.Th ta="right">Tests this month</Table.Th>
-              <Table.Th ta="right">AI tokens this month</Table.Th>
+              <Table.Th>Tests this month</Table.Th>
+              <Table.Th>AI tokens this month</Table.Th>
               <Table.Th>Last seen</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -129,10 +129,10 @@ function UsersSection({ myId }: { myId?: number }) {
                   <Table.Td>
                     <RoleBadges roles={user.roles} />
                   </Table.Td>
-                  <Table.Td ta="right">
+                  <Table.Td>
                     <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
                   </Table.Td>
-                  <Table.Td ta="right">
+                  <Table.Td>
                     <Text size="sm">
                       {numberFormat.format(
                         (user.usage?.llmInputTokens ?? 0) + (user.usage?.llmOutputTokens ?? 0),
