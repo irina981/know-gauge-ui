@@ -12,11 +12,12 @@ export const organizationKeys = {
   settings: ['workspace', 'settings'] as const,
 };
 
-/** The users of the workspace with their roles, by name. */
-export function useOrganizationUsers() {
+/** The users of the workspace with their roles, by name; `enabled` is false where they are not shown. */
+export function useOrganizationUsers(enabled = true) {
   return useQuery({
     queryKey: organizationKeys.users,
     queryFn: () => unwrap(api.GET('/api/tenant/users')),
+    enabled,
   });
 }
 

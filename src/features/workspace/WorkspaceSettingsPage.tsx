@@ -22,7 +22,13 @@ import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceM
  * sets them (later the billing plan will).
  */
 export function WorkspaceSettingsPage() {
-  const { data: me } = useMe();
+  const { data: me, isLoading: meLoading } = useMe();
+  // An application admin's account is never deleted, so neither is a workspace they are in (KG-70).
+  const deletable = !meLoading && !me?.roles?.includes('ADMIN');
+  const settings = useOrganizationSettings();
+  const users = useOrganizationUsers(deletable);
+  // Both panels wait for all they show, so the page appears in its final layout at once.
+  const loading = meLoading || settings.isLoading || (deletable && users.isLoading);
   return (
     <>
       <PageHeader
@@ -31,28 +37,33 @@ export function WorkspaceSettingsPage() {
         description="Used for new tests of everyone in this workspace when the request does not choose them."
         icon={IconAdjustments}
       />
-      <Stack gap="lg">
-        <ConfigurationForm />
-        {/* An application admin's account is never deleted, so neither is a workspace they are in (KG-70). */}
-        {!me?.roles?.includes('ADMIN') && <DeleteWorkspaceSection workspaceName={me?.tenantName} />}
-      </Stack>
+      {loading ? (
+        <PageLoader />
+      ) : (
+        <Stack gap="lg">
+          {settings.error || !settings.data ? (
+            <ErrorAlert error={settings.error} title="Could not load the settings" />
+          ) : (
+            <ConfigurationForm settings={settings.data} />
+          )}
+          {deletable && (
+            <DeleteWorkspaceSection workspaceName={me?.tenantName} memberCount={users.data?.length} />
+          )}
+        </Stack>
+      )}
     </>
   );
 }
 
-function ConfigurationForm() {
-  const { data: settings, isLoading, error } = useOrganizationSettings();
+function ConfigurationForm({ settings }: { settings: TenantSettingDto[] }) {
   const save = useSaveOrganizationSettings();
   const reset = useResetOrganizationSettings();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   // Start from the workspace's own values (empty where it uses the system value).
   useEffect(() => {
-    if (settings) setDrafts(Object.fromEntries(settings.map((s) => [s.key ?? '', s.ownValue ?? ''])));
+    setDrafts(Object.fromEntries(settings.map((s) => [s.key ?? '', s.ownValue ?? ''])));
   }, [settings]);
-
-  if (isLoading) return <PageLoader />;
-  if (error || !settings) return <ErrorAlert error={error} title="Could not load the settings" />;
 
   const draftOf = (s: TenantSettingDto) => (drafts[s.key ?? ''] ?? '').trim();
   const changed = settings.filter((s) => draftOf(s) !== (s.ownValue ?? ''));
@@ -130,12 +141,17 @@ function ConfigurationForm() {
  * Deletes the organization with every member's account, the signed-in tenant admin's included (ADR021), then ends the
  * session and opens the home page.
  */
-function DeleteWorkspaceSection({ workspaceName }: { workspaceName?: string }) {
+function DeleteWorkspaceSection({
+  workspaceName,
+  memberCount,
+}: {
+  workspaceName?: string;
+  memberCount?: number;
+}) {
   const [opened, setOpened] = useState(false);
   const remove = useDeleteOwnWorkspace();
-  const { data: users } = useOrganizationUsers();
   const name = workspaceName ?? 'this workspace';
-  const others = users ? users.length - 1 : undefined;
+  const others = memberCount != null ? memberCount - 1 : undefined;
 
   return (
     <Paper p="lg" maw={760} className="kg-settings-danger">
