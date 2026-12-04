@@ -309,6 +309,11 @@ export function WorkspacesPage() {
                             </Tooltip>
                           )}
                         </Group>
+                        {tenant.ownerEmail && (
+                          <Text size="xs" c="dimmed" truncate={truncate} title={tenant.ownerEmail}>
+                            {tenant.ownerEmail}
+                          </Text>
+                        )}
                       </Table.Td>
                       {shown('type') && (
                         <Table.Td>
