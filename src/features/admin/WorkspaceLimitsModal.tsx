@@ -171,8 +171,7 @@ function SettingsForm({ tenantId, onClose }: { tenantId: number; onClose: () => 
       </Tabs>
       <Group justify="space-between" mt="sm">
         <Button
-          variant="subtle"
-          color="gray"
+          variant="default"
           onClick={() => reset.mutate()}
           loading={reset.isPending}
           disabled={!hasOwnValues || save.isPending}
@@ -183,7 +182,12 @@ function SettingsForm({ tenantId, onClose }: { tenantId: number; onClose: () => 
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} loading={save.isPending} disabled={changed.length === 0}>
+          <Button
+            variant="gradient"
+            onClick={submit}
+            loading={save.isPending}
+            disabled={changed.length === 0}
+          >
             Save
           </Button>
         </Group>

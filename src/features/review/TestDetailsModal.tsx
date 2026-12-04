@@ -65,7 +65,7 @@ export function TestDetailsModal({
             <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={update.isPending} disabled={!form.isDirty()}>
+            <Button type="submit" variant="gradient" loading={update.isPending} disabled={!form.isDirty()}>
               Save
             </Button>
           </Group>

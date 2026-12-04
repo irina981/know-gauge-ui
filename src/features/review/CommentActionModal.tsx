@@ -47,6 +47,7 @@ export function CommentActionModal({
             Cancel
           </Button>
           <Button
+            variant="gradient"
             loading={loading}
             disabled={commentRequired && !comment.trim()}
             onClick={() => onConfirm(comment.trim() || undefined)}

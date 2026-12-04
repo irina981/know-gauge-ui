@@ -184,7 +184,7 @@ function Score({
             <Button
               component={Link}
               to={`/r/${attempt.attemptToken}`}
-              variant="light"
+              variant="gradient"
               mt="sm"
               leftSection={<IconListCheck size={16} />}
             >

@@ -57,9 +57,7 @@ export function QuestionCard({
           </Text>
         </Group>
         <Group gap={6}>
-          <Tooltip
-            label={fixBlockedReason ?? 'Apply the suggested texts of the flagged options'}
-          >
+          <Tooltip label={fixBlockedReason ?? 'Apply the suggested texts of the flagged options'}>
             {/* The wrapper keeps the tooltip working on a disabled button. */}
             <span>
               <Button
@@ -74,7 +72,9 @@ export function QuestionCard({
               </Button>
             </span>
           </Tooltip>
-          <Tooltip label={hasFlags ? 'Keep the question as it is and dismiss the flags' : 'No flagged options'}>
+          <Tooltip
+            label={hasFlags ? 'Keep the question as it is and dismiss the flags' : 'No flagged options'}
+          >
             <span>
               <Button
                 size="xs"
@@ -110,7 +110,7 @@ export function QuestionCard({
           </Button>
           <Button
             size="xs"
-            variant="subtle"
+            variant="light"
             color="gray"
             leftSection={<IconHistory size={14} />}
             onClick={() => onAction('history', question)}

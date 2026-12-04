@@ -101,7 +101,7 @@ export function ImportTreeModal({
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} loading={createTree.isPending}>
+          <Button variant="gradient" onClick={submit} loading={createTree.isPending}>
             Create tree
           </Button>
         </Group>

@@ -212,7 +212,7 @@ export function TopicTreePicker({
           {tree.roots.map((root) => renderNode(root, 0, false))}
         </ScrollArea.Autosize>
         <Group justify="flex-end" mt="xs">
-          <Button size="xs" variant="light" onClick={() => setOpened(false)}>
+          <Button size="xs" variant="default" onClick={() => setOpened(false)}>
             Done
           </Button>
         </Group>

@@ -126,8 +126,7 @@ function ConfigurationForm({ settings, readOnly }: { settings: TenantSettingDto[
         {!readOnly && (
           <Group justify="space-between" mt="sm">
             <Button
-              variant="subtle"
-              color="gray"
+              variant="default"
               onClick={() => reset.mutate()}
               loading={reset.isPending}
               disabled={!hasOwnValues || save.isPending}
@@ -144,7 +143,12 @@ function ConfigurationForm({ settings, readOnly }: { settings: TenantSettingDto[
               >
                 Discard changes
               </Button>
-              <Button onClick={submit} loading={save.isPending} disabled={changed.length === 0}>
+              <Button
+                variant="gradient"
+                onClick={submit}
+                loading={save.isPending}
+                disabled={changed.length === 0}
+              >
                 Save
               </Button>
             </Group>

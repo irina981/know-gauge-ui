@@ -121,7 +121,7 @@ export function SharePanel({
           </Text>
         ) : (
           <Button
-            variant="light"
+            variant="default"
             leftSection={<IconLink size={16} />}
             loading={createLink.isPending}
             onClick={() => createLink.mutate()}

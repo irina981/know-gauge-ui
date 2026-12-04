@@ -142,7 +142,7 @@ export function TopicFormModal({ target, onClose, onSaved, libraries }: Props) {
             <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={create.isPending || update.isPending}>
+            <Button type="submit" variant="gradient" loading={create.isPending || update.isPending}>
               Save
             </Button>
           </Group>

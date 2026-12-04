@@ -242,7 +242,7 @@ export function TestReviewPage() {
                 {/* The wrapper keeps the tooltip working on a disabled button. */}
                 <span>
                   <Button
-                    color="violet"
+                    variant="gradient"
                     leftSection={<IconSend size={16} />}
                     disabled={!!publishBlockedReason}
                     loading={publish.isPending}

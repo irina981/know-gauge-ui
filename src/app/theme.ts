@@ -71,6 +71,18 @@ export const theme = createTheme({
   components: {
     Card: { defaultProps: { withBorder: true, shadow: 'sm', radius: 'lg' } },
     Paper: { defaultProps: { withBorder: true, shadow: 'sm', radius: 'lg' } },
+    /*
+     * Buttons come in four kinds; pick by what the button does, never by looks:
+     * - Primary, `variant="gradient"`: the one main action of a page, panel or dialog (Save, Create, Generate test,
+     *   Invite, Start). At most one per panel or dialog.
+     * - Secondary, `variant="default"` (outlined): every other action next to it (Cancel, Discard changes, Use system
+     *   values, Look up, Open). Enabled and disabled look the same as the primary's.
+     * - Danger, `color="red"`: deletes something; `variant="light"` on a page, filled in the dialog that confirms it.
+     * - Row action, `size="xs" variant="light"`: small actions inside a list row or a question card, coloured by what
+     *   they do (review actions, Share in the tests list).
+     * Quiet controls inside popovers and the PDF viewer (Show all, Reset widths, Fit to width) stay `variant="subtle"`;
+     * they adjust the view rather than act.
+     */
     Button: { defaultProps: { radius: 'md' } },
     Badge: { defaultProps: { radius: 'sm' } },
     Modal: { defaultProps: { radius: 'lg', overlayProps: { blur: 3, backgroundOpacity: 0.45 } } },

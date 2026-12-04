@@ -158,6 +158,7 @@ export function LibraryPage() {
               </Button>
               {/* The dialog preselects the selected topic as parent; clear it for a top-level topic. */}
               <Button
+                variant="gradient"
                 leftSection={<IconPlus size={16} />}
                 onClick={() =>
                   setFormTarget({
@@ -349,6 +350,7 @@ export function LibraryPage() {
                       // data-disabled instead of disabled, so the tooltip still gets hover events.
                       <Tooltip label="Upload and ingest at least one PDF in this topic or one of its sub-topics first">
                         <Button
+                          variant="gradient"
                           data-disabled
                           onClick={(event) => event.preventDefault()}
                           leftSection={<IconSparkles size={16} />}

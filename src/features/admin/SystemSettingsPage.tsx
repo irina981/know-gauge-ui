@@ -301,8 +301,7 @@ function SystemSettingsSections({ after }: { after: Record<string, ReactNode> })
           </Text>
           <Group gap="sm">
             <Button
-              variant="subtle"
-              color="red"
+              variant="default"
               leftSection={<IconRestore size={16} />}
               onClick={resetAll}
               loading={reset.isPending}
@@ -313,7 +312,7 @@ function SystemSettingsSections({ after }: { after: Record<string, ReactNode> })
             <Button variant="default" onClick={discard} disabled={!changeCount || save.isPending}>
               Discard
             </Button>
-            <Button onClick={saveAll} loading={save.isPending} disabled={!changeCount}>
+            <Button variant="gradient" onClick={saveAll} loading={save.isPending} disabled={!changeCount}>
               Save changes
             </Button>
           </Group>
@@ -467,7 +466,7 @@ function TokenPriceForm({
         />
         <Tooltip label="Fill in the prices from the LiteLLM price catalog. Check them before saving.">
           <Button
-            variant="light"
+            variant="default"
             leftSection={<IconSearch size={16} />}
             onClick={lookUp}
             loading={suggest.isPending}
@@ -498,11 +497,11 @@ function TokenPriceForm({
           onChange={setOutput}
           w={150}
         />
-        <Button onClick={submit} loading={save.isPending} disabled={!complete}>
+        <Button variant="gradient" onClick={submit} loading={save.isPending} disabled={!complete}>
           {editing ? 'Save' : 'Add price'}
         </Button>
         {(editing || model || input !== '' || output !== '') && (
-          <Button variant="subtle" color="gray" onClick={reset}>
+          <Button variant="default" onClick={reset}>
             Cancel
           </Button>
         )}

@@ -150,7 +150,7 @@ export function ManualEditModal({
             <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={replace.isPending}>
+            <Button type="submit" variant="gradient" loading={replace.isPending}>
               Save as new version
             </Button>
           </Group>
