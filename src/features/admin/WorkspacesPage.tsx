@@ -2,7 +2,6 @@ import {
   ActionIcon,
   Badge,
   Button,
-  Checkbox,
   Group,
   Menu,
   Paper,
@@ -65,11 +64,10 @@ const COLUMNS: TableColumn<ColumnKey>[] = [
   { key: 'createdAt', label: 'Created', width: 170, min: 100 },
 ];
 
-/** The row's checkbox and its last columns (the actions menu, the arrow) keep their widths. */
-const SELECT_WIDTH = 44;
+/** The last columns, with the row's actions menu and the arrow, keep their widths. */
 const MENU_WIDTH = 52;
 const ARROW_WIDTH = 36;
-const ACTIONS_WIDTH = SELECT_WIDTH + MENU_WIDTH + ARROW_WIDTH;
+const ACTIONS_WIDTH = MENU_WIDTH + ARROW_WIDTH;
 
 /**
  * Whether a row offers its invitations (ADR015): where some were sent, and where one can still be sent (an
@@ -93,7 +91,7 @@ function whyNotDeletable(tenant: TenantSummaryDto, ownTenantId: number | undefin
   return null;
 }
 
-/** Stops a click in a cell (or in a menu opened from it) from opening the row's workspace. */
+/** Stops a click in the actions cell (or in the menu opened from it) from opening the row's workspace. */
 const keepInCell = (event: MouseEvent) => event.stopPropagation();
 
 /**
@@ -169,8 +167,6 @@ export function WorkspacesPage() {
   const [limitsOf, setLimitsOf] = useState<TenantSummaryDto | null>(null);
   const [invitationsOf, setInvitationsOf] = useState<TenantSummaryDto | null>(null);
   const [deleting, setDeleting] = useState<TenantSummaryDto | null>(null);
-  // The selected rows' tenant ids; they stay selected across pages until the filter changes.
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const deleteTenant = useDeleteTenant();
   const [creating, setCreating] = useState(false);
   const layout = useTableLayout({
@@ -191,12 +187,10 @@ export function WorkspacesPage() {
   const changeSearch = (value: string) => {
     setSearch(value);
     setPage(0);
-    setSelected(new Set());
   };
   const changeType = (value: string | null) => {
     setType(value);
     setPage(0);
-    setSelected(new Set());
   };
 
   // The own and the shared library open the normal Library; any other workspace its own read-only pages.
@@ -211,22 +205,6 @@ export function WorkspacesPage() {
   const total = data?.page.totalElements ?? 0;
   const filtered = !!debouncedSearch || !!type;
 
-  const pageIds = tenants.map((tenant) => tenant.tenantId!);
-  const selectedOnPage = pageIds.filter((id) => selected.has(id)).length;
-  const toggle = (id: number) =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const togglePage = () =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (selectedOnPage === pageIds.length) pageIds.forEach((id) => next.delete(id));
-      else pageIds.forEach((id) => next.add(id));
-      return next;
-    });
-
   const closeDelete = () => {
     setDeleting(null);
     deleteTenant.reset();
@@ -235,11 +213,6 @@ export function WorkspacesPage() {
     deleteTenant.mutate(tenant.tenantId!, {
       onSuccess: () => {
         notifications.show({ color: 'teal', message: `Deleted the workspace ${tenant.name}` });
-        setSelected((current) => {
-          const next = new Set(current);
-          next.delete(tenant.tenantId!);
-          return next;
-        });
         // The last row of a later page: show the page before, which still has rows.
         if (tenants.length === 1 && page > 0) setPage(page - 1);
         closeDelete();
@@ -281,17 +254,6 @@ export function WorkspacesPage() {
         <ColumnPicker layout={layout} />
       </Group>
 
-      {selected.size > 0 && (
-        <Group gap="sm" mb="xs">
-          <Text size="sm" fw={500}>
-            {selected.size} selected
-          </Text>
-          <Button variant="subtle" size="compact-sm" onClick={() => setSelected(new Set())}>
-            Clear selection
-          </Button>
-        </Group>
-      )}
-
       {isLoading && <PageLoader />}
       {error && <ErrorAlert error={error} title="Could not load the workspaces" />}
       {data && tenants.length === 0 && (
@@ -307,18 +269,10 @@ export function WorkspacesPage() {
             <Table verticalSpacing="sm" highlightOnHover {...layout.tableProps}>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th style={{ width: SELECT_WIDTH }}>
-                    <Checkbox
-                      aria-label="Select the workspaces on this page"
-                      checked={selectedOnPage > 0 && selectedOnPage === pageIds.length}
-                      indeterminate={selectedOnPage > 0 && selectedOnPage < pageIds.length}
-                      onChange={togglePage}
-                    />
-                  </Table.Th>
                   {layout.visibleColumns.map((c) => (
                     <ColumnHeader key={c.key} column={c} layout={layout} sort={sort} onSort={changeSort} />
                   ))}
-                  {/* With the checkbox column, their widths add up to ACTIONS_WIDTH once columns are resized. */}
+                  {/* Their widths add up to ACTIONS_WIDTH once columns are resized. */}
                   <Table.Th style={{ width: MENU_WIDTH }}>
                     <VisuallyHidden>Actions</VisuallyHidden>
                   </Table.Th>
@@ -329,19 +283,7 @@ export function WorkspacesPage() {
                 {tenants.map((tenant) => {
                   const notDeletable = whyNotDeletable(tenant, me?.tenantId);
                   return (
-                    <Table.Tr
-                      key={tenant.tenantId}
-                      className="kg-doc-row"
-                      onClick={() => open(tenant)}
-                      bg={selected.has(tenant.tenantId!) ? 'var(--mantine-primary-color-light)' : undefined}
-                    >
-                      <Table.Td onClick={keepInCell}>
-                        <Checkbox
-                          aria-label={`Select ${tenant.name}`}
-                          checked={selected.has(tenant.tenantId!)}
-                          onChange={() => toggle(tenant.tenantId!)}
-                        />
-                      </Table.Td>
+                    <Table.Tr key={tenant.tenantId} className="kg-doc-row" onClick={() => open(tenant)}>
                       <Table.Td>
                         <Group gap="xs" wrap="nowrap">
                           <Text size="sm" fw={500} truncate={truncate} title={tenant.name}>
