@@ -36,6 +36,7 @@ import { ColorSchemeToggle, Wordmark } from '@/shared/components';
 import { useApplyStoredTheme } from '@/shared/themePreference';
 import { FEEDBACK_MAILTO, PRIVACY_URL, TERMS_URL } from '@/shared/siteLinks';
 import { isOrganizationAdmin, useMe, usePermissions } from '@/api/account';
+import { viewedFrom } from './viewedWorkspace';
 import { BetaBanner } from './BetaBanner';
 import { LimitBanner } from './LimitBanner';
 import { useSession } from './auth';
@@ -243,6 +244,9 @@ export function Layout() {
   useApplyStoredTheme();
   const [opened, { toggle, close }] = useDisclosure();
   const { pathname } = useLocation();
+  // A workspace opened from the Users list keeps Users highlighted, as its bar leads back there.
+  const viewedTenant = /^\/admin\/workspaces\/(\d+)/.exec(pathname)?.[1];
+  const viewedFromUsers = viewedTenant != null && viewedFrom(Number(viewedTenant)) === 'users';
   // Below the "sm" breakpoint the sidebar is hidden behind a burger in a top bar.
   const isMobile = useMediaQuery('(max-width: 48em)');
   const { data: me } = useMe();
@@ -295,7 +299,7 @@ export function Layout() {
                 className="kg-nav-link"
                 leftSection={<IconBuildingWarehouse size={20} stroke={1.6} />}
                 // Also while one is open: its Library / Tests / Attempts tabs are in the page (WorkspaceViewBar).
-                active={pathname.startsWith('/admin/workspaces')}
+                active={pathname.startsWith('/admin/workspaces') && !viewedFromUsers}
                 onClick={close}
               />
               <NavLink
@@ -304,7 +308,7 @@ export function Layout() {
                 label="Users"
                 className="kg-nav-link"
                 leftSection={<IconUsers size={20} stroke={1.6} />}
-                active={pathname.startsWith('/admin/users')}
+                active={pathname.startsWith('/admin/users') || viewedFromUsers}
                 onClick={close}
               />
               <NavLink

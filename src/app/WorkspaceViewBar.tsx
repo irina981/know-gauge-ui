@@ -9,6 +9,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useViewedWorkspace, viewedFrom } from './viewedWorkspace';
 
 /**
  * The pages of another user's workspace (ADR013), read-only: those its own users see in the sidebar. Users and
@@ -42,6 +43,9 @@ export function WorkspaceViewBar({
 }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const viewed = useViewedWorkspace();
+  // Back to the list the workspace was opened from: Users or Workspaces.
+  const backToUsers = viewed != null && viewedFrom(viewed.tenantId) === 'users';
   const pages = viewedPages(type);
   const current = pages.find(({ path }) => pathname.startsWith(`${basePath}${path}`))?.path ?? null;
 
@@ -61,13 +65,13 @@ export function WorkspaceViewBar({
         </Group>
         <Button
           component={Link}
-          to="/admin/workspaces"
+          to={backToUsers ? '/admin/users' : '/admin/workspaces'}
           size="xs"
           variant="default"
           leftSection={<IconArrowLeft size={14} />}
           style={{ flexShrink: 0 }}
         >
-          All workspaces
+          {backToUsers ? 'All users' : 'All workspaces'}
         </Button>
       </Group>
       <Tabs

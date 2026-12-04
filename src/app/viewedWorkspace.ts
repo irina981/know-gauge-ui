@@ -28,3 +28,33 @@ export function useWorkspacePath(): (path: string) => string {
   const viewed = useViewedWorkspace();
   return useCallback((path: string) => (viewed ? `${viewed.basePath}${path}` : path), [viewed]);
 }
+
+/** The admin list a viewed workspace was opened from; its bar leads back there. */
+export type ViewedFrom = 'workspaces' | 'users';
+
+const VIEWED_FROM_KEY = 'kg.admin.viewed-from';
+
+/**
+ * Remembers, for this browser tab, which list opened the workspace, so its bar leads back there while the admin moves
+ * between its pages or reloads one. Without storage (private mode) the way back is the Workspaces list.
+ */
+export function rememberViewedFrom(tenantId: number, from: ViewedFrom) {
+  try {
+    sessionStorage.setItem(VIEWED_FROM_KEY, JSON.stringify({ tenantId, from }));
+  } catch {
+    // Not remembered: the bar leads to the Workspaces list.
+  }
+}
+
+/** The list the workspace was opened from; the Workspaces list unless the Users list opened this very workspace. */
+export function viewedFrom(tenantId: number): ViewedFrom {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(VIEWED_FROM_KEY) ?? 'null') as {
+      tenantId?: number;
+      from?: string;
+    } | null;
+    return saved?.tenantId === tenantId && saved.from === 'users' ? 'users' : 'workspaces';
+  } catch {
+    return 'workspaces';
+  }
+}
