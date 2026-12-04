@@ -99,8 +99,8 @@ function SettingsForm({ tenantId, onClose }: { tenantId: number; onClose: () => 
   return (
     <Stack gap="md">
       <Text size="sm" c="dimmed">
-        Values for this workspace only; they win over the System settings. Leave a field empty to use the
-        system value.
+        Values for this workspace only; they win over the System settings. Values in gray are the system
+        values. Clear a field to use the system value again.
       </Text>
       <Tabs value={tab} onChange={setTab} orientation={narrow ? 'horizontal' : 'vertical'} variant="pills">
         <Tabs.List
