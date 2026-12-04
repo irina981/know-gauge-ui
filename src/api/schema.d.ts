@@ -2520,6 +2520,8 @@ export interface components {
       concurrentGenerationsLimit?: number;
       /** @description Whether the tenant has limits of its own, overriding the system settings (ADR014) */
       ownLimits?: boolean;
+      /** @description Whether an application admin works in the tenant or owns it; it cannot be deleted then (KG-70) */
+      adminAccount?: boolean;
     };
     /** @description A model's prices as a price catalog lists them, not saved. Third-party data: check before saving. */
     TokenPriceSuggestionDto: {
@@ -5909,7 +5911,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description An organization or a library */
+      /** @description An organization, a library or the workspace of an ADMIN, whose account is never deleted */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6013,7 +6015,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description An organization workspace */
+      /** @description An organization workspace, or the workspace of an ADMIN, whose account is never deleted */
       409: {
         headers: {
           [name: string]: unknown;

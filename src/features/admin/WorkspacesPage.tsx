@@ -79,15 +79,14 @@ function hasInvitations(tenant: TenantSummaryDto): boolean {
 }
 
 /**
- * Why a workspace cannot be deleted here, or null when it can: only personal workspaces can (ADR021), and the admin's
- * own goes with their account from Settings → Profile.
+ * Why a workspace cannot be deleted here, or null when it can: only personal workspaces can (ADR021), never one of an
+ * application admin (KG-70).
  */
-function whyNotDeletable(tenant: TenantSummaryDto, ownTenantId: number | undefined): string | null {
+function whyNotDeletable(tenant: TenantSummaryDto): string | null {
   if (tenant.type === 'ORGANIZATION') return 'Organizations cannot be deleted yet';
   if (tenant.type === 'LIBRARY') return 'Shared libraries cannot be deleted';
   if (tenant.type !== 'PERSONAL') return 'Only personal workspaces can be deleted';
-  if (tenant.tenantId === ownTenantId)
-    return 'Your own workspace: delete it with your account in Settings → Profile';
+  if (tenant.adminAccount) return "An application admin's workspace is never deleted";
   return null;
 }
 
@@ -281,7 +280,7 @@ export function WorkspacesPage() {
               </Table.Thead>
               <Table.Tbody>
                 {tenants.map((tenant) => {
-                  const notDeletable = whyNotDeletable(tenant, me?.tenantId);
+                  const notDeletable = whyNotDeletable(tenant);
                   return (
                     <Table.Tr key={tenant.tenantId} className="kg-doc-row" onClick={() => open(tenant)}>
                       <Table.Td>

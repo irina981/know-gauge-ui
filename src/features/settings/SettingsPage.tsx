@@ -215,8 +215,9 @@ function ProfileTab() {
         )}
       </Section>
 
-      {/* Only a personal workspace goes with its account (ADR021); an organization's members keep theirs. */}
-      {session.enabled && me?.tenantType === 'PERSONAL' && (
+      {/* Only a personal workspace goes with its account (ADR021); an organization's members keep theirs. An
+          application admin's account is never deleted (KG-70). */}
+      {session.enabled && me?.tenantType === 'PERSONAL' && !me.roles?.includes('ADMIN') && (
         <DeleteAccountSection workspaceName={me.tenantName} />
       )}
     </Stack>

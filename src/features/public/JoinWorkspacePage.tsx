@@ -139,8 +139,9 @@ export function JoinWorkspacePage() {
   }
 
   const leaving = me.tenantName && me.tenantType !== 'LIBRARY' ? me.tenantName : null;
-  // A personal workspace left by joining is deleted with everything in it (ADR021); an organization stays.
-  const deletesPersonal = me.tenantType === 'PERSONAL';
+  // A personal workspace left by joining is deleted with everything in it (ADR021); an organization stays, and so
+  // does an application admin's workspace (KG-70).
+  const deletesPersonal = me.tenantType === 'PERSONAL' && !me.roles?.includes('ADMIN');
   return (
     <Card>
       <Group gap="sm" mb="xs" wrap="nowrap">
