@@ -300,6 +300,15 @@ export function Layout() {
               />
               <NavLink
                 component={Link}
+                to="/admin/users"
+                label="Users"
+                className="kg-nav-link"
+                leftSection={<IconUsers size={20} stroke={1.6} />}
+                active={pathname.startsWith('/admin/users')}
+                onClick={close}
+              />
+              <NavLink
+                component={Link}
                 to="/admin/settings"
                 label="System settings"
                 className="kg-nav-link"

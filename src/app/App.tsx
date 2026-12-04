@@ -17,6 +17,7 @@ import { SignUpCompletePage, SignUpPage } from '@/features/public/SignUpPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SystemSettingsPage } from '@/features/admin/SystemSettingsPage';
 import { WorkspacesPage } from '@/features/admin/WorkspacesPage';
+import { UsersPage } from '@/features/admin/UsersPage';
 import { WorkspaceScope } from './WorkspaceScope';
 import { GenerateTestPage } from '@/features/tests/GenerateTestPage';
 import { TestsPage } from '@/features/tests/TestsPage';
@@ -93,6 +94,7 @@ const router = createBrowserRouter([
             element: <RequireAdmin />,
             children: [
               { path: 'admin/workspaces', element: <WorkspacesPage /> },
+              { path: 'admin/users', element: <UsersPage /> },
               { path: 'admin/settings', element: <SystemSettingsPage /> },
               // Another user's workspace, read-only: the same pages under the workspace's own address.
               {

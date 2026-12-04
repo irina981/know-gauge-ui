@@ -80,3 +80,4 @@ export type TokenPricesDto = Schemas['TokenPricesDto'];
 export type TokenPriceInput = Schemas['TokenPriceInput'];
 export type TokenPriceSuggestionDto = Schemas['TokenPriceSuggestionDto'];
 export type TenantUserDto = Schemas['TenantUserDto'];
+export type UserSummaryDto = Schemas['UserSummaryDto'];

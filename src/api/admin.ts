@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap, unwrapVoid } from './client';
-import type { Page, TenantSummaryDto, TokenPriceInput } from './types';
+import type { Page, TenantSummaryDto, TokenPriceInput, UserSummaryDto } from './types';
 
 /** Query of the admin tenant list: all optional; `sort` is `property,asc|desc`. */
 export interface TenantListParams {
@@ -16,6 +16,8 @@ export const adminKeys = {
   tenantList: (params: TenantListParams) => ['admin', 'tenants', 'list', params] as const,
   tenant: (id: number) => ['admin', 'tenants', 'one', id] as const,
   tenantSettings: (id: number) => ['admin', 'tenants', 'settings', id] as const,
+  users: ['admin', 'users'] as const,
+  userList: (params: UserListParams) => ['admin', 'users', 'list', params] as const,
 };
 
 /** One page of tenants (user workspaces and libraries), filtered and sorted on the server. ADMIN only (ADR013). */
@@ -35,6 +37,42 @@ export function useTenantList(params: TenantListParams) {
         }),
       );
       return data as unknown as Page<TenantSummaryDto>;
+    },
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Query of the admin user list (KG-76): all optional; `sort` is `property,asc|desc`. */
+export interface UserListParams {
+  search?: string;
+  tenantId?: number;
+  role?: string;
+  admin?: boolean;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+/** One page of the users of every workspace, filtered and sorted on the server. ADMIN only (KG-76). */
+export function useUserList(params: UserListParams) {
+  return useQuery({
+    queryKey: adminKeys.userList(params),
+    queryFn: async () => {
+      const query = new URLSearchParams({ page: String(params.page ?? 0), size: String(params.size ?? 20) });
+      if (params.sort) query.set('sort', params.sort);
+      if (params.search) query.set('search', params.search);
+      if (params.tenantId != null) query.set('tenantId', String(params.tenantId));
+      if (params.role) query.set('role', params.role);
+      if (params.admin != null) query.set('admin', String(params.admin));
+      const data = await unwrap(
+        api.GET('/api/admin/users', {
+          params: { query: { pageable: {} } },
+          // Spring reads page, size, sort and the filters as plain query parameters.
+          querySerializer: () => query.toString(),
+        }),
+      );
+      return data as unknown as Page<UserSummaryDto>;
     },
     // Keep the current page on screen while the next one loads.
     placeholderData: keepPreviousData,
@@ -125,7 +163,11 @@ export function useDeleteTenant() {
   return useMutation({
     mutationFn: (tenantId: number) =>
       unwrapVoid(api.DELETE('/api/admin/tenants/{id}', { params: { path: { id: tenantId } } })),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: adminKeys.tenants }),
+    // Its users go with it.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.tenants });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.users });
+    },
   });
 }
 

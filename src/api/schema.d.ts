@@ -1202,6 +1202,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List users (filtered, sorted, paged)
+     * @description The users of every workspace with their workspace, roles, when they first signed in and were last seen, and the tests they created and the LLM tokens of their calls this calendar month (UTC). search matches the name or email; tenantId keeps the users of one workspace; role keeps the users who have that role (ADMIN, TENANT_ADMIN, TENANT_USER or TENANT_VIEWER); admin=true keeps only application admins, admin=false the others. Sort by name (default), email, tenant (its name), createdAt, lastSeenAt, tests or usage (this month's tokens).
+     */
+    get: operations['users'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/tenants/{id}': {
     parameters: {
       query?: never;
@@ -3015,6 +3035,48 @@ export interface components {
     PagedModelDocumentDto: {
       content?: components['schemas']['DocumentDto'][];
       page?: components['schemas']['PageMetadata'];
+    };
+    PagedModelUserSummaryDto: {
+      content?: components['schemas']['UserSummaryDto'][];
+      page?: components['schemas']['PageMetadata'];
+    };
+    /** @description A user for admins: their workspace, roles and this month's activity (KG-76) */
+    UserSummaryDto: {
+      /** Format: int64 */
+      userId?: number;
+      /** @description Email from the identity provider at the last sign-in */
+      email?: string;
+      displayName?: string;
+      /**
+       * Format: int64
+       * @description The user's one workspace; send it in the X-KG-Tenant header to read its content
+       */
+      tenantId?: number;
+      tenantName?: string;
+      /** @enum {string} */
+      tenantType?: 'PERSONAL' | 'ORGANIZATION' | 'LIBRARY';
+      /** @description The user's roles from user_roles, e.g. TENANT_ADMIN; ADMIN for an application admin (ADR012) */
+      roles?: string[];
+      /**
+       * Format: date-time
+       * @description When the user first signed in to KnowGauge
+       */
+      createdAt?: string;
+      /**
+       * Format: date-time
+       * @description When the user last signed in; null if never
+       */
+      lastSeenAt?: string;
+      /**
+       * Format: int64
+       * @description Tests the user created this calendar month (UTC)
+       */
+      testsThisMonth?: number;
+      /**
+       * Format: int64
+       * @description LLM tokens (input + output) of the user's calls this calendar month (UTC), embeddings included
+       */
+      tokensThisMonth?: number;
     };
     PagedModelTenantSummaryDto: {
       content?: components['schemas']['TenantSummaryDto'][];
@@ -5835,6 +5897,59 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['AttemptDetailDto'];
+        };
+      };
+    };
+  };
+  users: {
+    parameters: {
+      query: {
+        search?: string;
+        tenantId?: number;
+        role?: string;
+        admin?: boolean;
+        pageable: components['schemas']['Pageable'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Users returned */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelUserSummaryDto'];
+        };
+      };
+      /** @description Unknown role or sort property */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelUserSummaryDto'];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelUserSummaryDto'];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelUserSummaryDto'];
         };
       };
     };
