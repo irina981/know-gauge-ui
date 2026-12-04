@@ -541,7 +541,7 @@ export interface paths {
     put?: never;
     /**
      * Accept a workspace invitation
-     * @description Moves the signed-in user into the invited workspace with the invited role (an ADMIN stays one). A workspace the user had before keeps its content, but the user no longer sees it. The invitation must be for the user's verified email. Accepting again is a no-op.
+     * @description Moves the signed-in user into the invited workspace with the invited role (an ADMIN stays one). A personal workspace the user had before is deleted with everything in it (ADR021); an organization they leave keeps its content, but the user no longer sees it. The invitation must be for the user's verified email. Accepting again is a no-op.
      */
     post: operations['accept'];
     delete?: never;
@@ -1216,7 +1216,11 @@ export interface paths {
     get: operations['tenant'];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Delete a tenant
+     * @description Deletes a personal workspace for good, with everything in it (topics, documents and their files, tests, attempts, settings, usage) and the account of the user in it, including the sign-in (ADR021). Organizations cannot be deleted yet, libraries never.
+     */
+    delete: operations['deleteTenant'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1257,6 +1261,26 @@ export interface paths {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tenant': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete the current workspace
+     * @description Deletes the signed-in user's own personal workspace for good, with everything in it (topics, documents and their files, tests, attempts, settings, usage) and the user's account, including the sign-in (ADR021). Only its owner (or an ADMIN) may. Organization workspaces cannot be deleted yet. The user's token is refused afterwards: sign out.
+     */
+    delete: operations['deleteTenant_1'];
     options?: never;
     head?: never;
     patch?: never;
@@ -2273,7 +2297,7 @@ export interface components {
       tenantName?: string;
       /**
        * Format: int64
-       * @description The workspace the user left; empty if none
+       * @description The workspace the user left; empty if none. A personal one is deleted (ADR021)
        */
       previousTenantId?: number;
     };
@@ -3377,8 +3401,15 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description Topic deleted */
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Topic not found */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -4733,8 +4764,15 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description Document ingested */
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Document not found */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -5132,6 +5170,15 @@ export interface operations {
           '*/*': boolean;
         };
       };
+      /** @description Test not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': boolean;
+        };
+      };
     };
   };
   getGenerationRuns: {
@@ -5233,6 +5280,13 @@ export interface operations {
     responses: {
       /** @description Test deleted */
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Test not found */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -5663,8 +5717,15 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description Document deleted */
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Document not found */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -5816,6 +5877,54 @@ export interface operations {
       };
     };
   };
+  deleteTenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tenant deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such tenant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description An organization or a library */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Storage or the sign-in service failed; nothing of the tenant's rows was deleted, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   tokenPrices: {
     parameters: {
       query?: never;
@@ -5871,6 +5980,52 @@ export interface operations {
         content: {
           '*/*': components['schemas']['EmbeddingInfoDto'];
         };
+      };
+    };
+  };
+  deleteTenant_1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Workspace and account deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the owner of the workspace */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description An organization workspace */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Storage or the sign-in service failed; nothing of the workspace's rows was deleted, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

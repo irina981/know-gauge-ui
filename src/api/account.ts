@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap } from './client';
+import { api, unwrap, unwrapVoid } from './client';
 import type { UserPreferencesDto } from './types';
 
 export const accountKeys = {
@@ -56,4 +56,12 @@ export function usePermissions() {
     canChangeLibrary: admin,
     canCreateTests: admin || roles.includes('TENANT_USER'),
   };
+}
+
+/**
+ * Deletes the signed-in user's own personal workspace for good, with everything in it and their account, including
+ * the sign-in (ADR021). The token is refused afterwards: end the session with `endDeletedSession`.
+ */
+export function useDeleteOwnWorkspace() {
+  return useMutation({ mutationFn: () => unwrapVoid(api.DELETE('/api/tenant')) });
 }

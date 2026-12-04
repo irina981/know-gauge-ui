@@ -1,5 +1,4 @@
 import {
-  Anchor,
   Avatar,
   Box,
   Button,
@@ -36,16 +35,16 @@ import {
   IconUserCircle,
   type Icon as TablerIcon,
 } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useMe, useUsage } from '@/api/account';
+import { useDeleteOwnWorkspace, useMe, useUsage } from '@/api/account';
 import type { ThemePreference } from '@/api/types';
-import { useSession } from '@/app/auth';
+import { endDeletedSession, useSession } from '@/app/auth';
 import { config } from '@/app/config';
 import { ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
+import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
 import { formatBytes, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
-import { SUPPORT_EMAIL } from '@/shared/siteLinks';
 import { useThemePreference } from '@/shared/themePreference';
 
 type SettingsTab = 'profile' | 'appearance' | 'usage' | 'security';
@@ -216,27 +215,59 @@ function ProfileTab() {
         )}
       </Section>
 
-      {session.enabled && (
-        <Section
-          title="Delete account"
-          description="Deletes your workspace for good: topics, documents, tests, attempts and the sign-in itself."
-          danger
-        >
-          <Group justify="space-between" gap="md">
-            <Text size="sm" style={{ flex: '1 1 320px' }}>
-              Deleting from here is coming soon. Until then, write to{' '}
-              <Anchor href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Delete my account')}`}>
-                {SUPPORT_EMAIL}
-              </Anchor>{' '}
-              from your account’s email address and we delete everything.
-            </Text>
-            <Button color="red" variant="light" leftSection={<IconTrash size={16} />} disabled>
-              Delete account
-            </Button>
-          </Group>
-        </Section>
+      {/* Only a personal workspace goes with its account (ADR021); an organization's members keep theirs. */}
+      {session.enabled && me?.tenantType === 'PERSONAL' && (
+        <DeleteAccountSection workspaceName={me.tenantName} />
       )}
     </Stack>
+  );
+}
+
+/** Deletes the user's personal workspace and account (ADR021), then ends the session and opens the home page. */
+function DeleteAccountSection({ workspaceName }: { workspaceName?: string }) {
+  const [opened, setOpened] = useState(false);
+  const remove = useDeleteOwnWorkspace();
+  const name = workspaceName ?? 'your workspace';
+
+  return (
+    <Section
+      title="Delete account"
+      description="Deletes your workspace for good: topics, documents, tests, attempts and the sign-in itself."
+      danger
+    >
+      <Group justify="space-between" gap="md">
+        <Text size="sm" style={{ flex: '1 1 320px' }}>
+          Everything in “{name}” is deleted, and you can no longer sign in with this account. Links to shared
+          tests and results stop working.
+        </Text>
+        <Button
+          color="red"
+          variant="light"
+          leftSection={<IconTrash size={16} />}
+          onClick={() => setOpened(true)}
+        >
+          Delete account
+        </Button>
+      </Group>
+      <DeleteWorkspaceModal
+        opened={opened}
+        onClose={() => {
+          setOpened(false);
+          remove.reset();
+        }}
+        title="Delete your account?"
+        workspaceName={name}
+        confirmLabel="Delete account"
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => void endDeletedSession() })}
+        pending={remove.isPending || remove.isSuccess}
+        error={remove.error}
+      >
+        <DeletionWarning>
+          Your workspace “{name}” is deleted with all its topics, documents, tests and attempts, and so is
+          your account with its sign-in. You are signed out afterwards.
+        </DeletionWarning>
+      </DeleteWorkspaceModal>
+    </Section>
   );
 }
 

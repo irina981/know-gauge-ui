@@ -77,6 +77,16 @@ if (userManager) {
   configureApiAuth({ getAccessToken, onUnauthorized: signInAgain });
 }
 
+/**
+ * Ends the session of an account that was just deleted (ADR021) and opens the home page. Keycloak deleted the user
+ * and its sessions with it, so only the stored tokens go here; a sign-out through Keycloak has no session to end.
+ */
+export async function endDeletedSession() {
+  await userManager?.removeUser();
+  queryClient.clear();
+  window.location.replace('/');
+}
+
 export interface Session {
   /** Sign-in is configured. When false, everyone is "signed in" and the other fields don't matter. */
   enabled: boolean;
