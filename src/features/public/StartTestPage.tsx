@@ -1,13 +1,24 @@
 import { Alert, Badge, Button, Group, List, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconAlertCircle, IconCircleCheck, IconPlayerPlay } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { usePublicInvitation, usePublicTest, useStartFromInvitation, useStartFromLink } from '@/api/public';
 import type { PublicTestDto } from '@/api/types';
+import { useSession } from '@/app/auth';
 import { ErrorAlert, PageLoader } from '@/shared/components';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * Fills an empty field with a value of the signed-in user (name or email from the sign-in token) once it is known.
+ * Participants need no account, so nothing is filled for them. The field stays editable.
+ */
+function usePrefill(value: string | undefined, setField: (update: (current: string) => string) => void) {
+  useEffect(() => {
+    if (value) setField((current) => current || value);
+  }, [value, setField]);
+}
 
 /** Shared link /t/:token: the participant enters name and email. Any number of attempts. */
 export function SharedLinkPage() {
@@ -18,6 +29,9 @@ export function SharedLinkPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [touched, setTouched] = useState(false);
+  const session = useSession();
+  usePrefill(session.isAuthenticated ? session.name : undefined, setName);
+  usePrefill(session.isAuthenticated ? session.email : undefined, setEmail);
 
   if (isLoading) return <PageLoader />;
   if (error || !test) return <LinkError error={error} />;
@@ -72,6 +86,8 @@ export function InvitationPage() {
   const start = useStartFromInvitation(token);
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
+  const session = useSession();
+  usePrefill(session.isAuthenticated ? session.name : undefined, setName);
 
   if (isLoading) return <PageLoader />;
   if (error || !invitation?.test) return <LinkError error={error} />;
