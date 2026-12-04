@@ -550,6 +550,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/me/leave': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Leave the organization
+     * @description The signed-in member leaves their organization, whatever their role in it (KG-77): their account is deleted, the sign-in for good, and everything they created (topics, documents, tests, attempts) stays in the organization, still naming them as its creator. The caller's token is refused afterwards: sign out.
+     */
+    post: operations['leaveTenant'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/content/topics': {
     parameters: {
       query?: never;
@@ -1494,10 +1514,15 @@ export interface components {
        */
       createdBy?: number;
       /**
-       * @description That user's name, else email; null when unknown
+       * @description That user's name, else email; null when unknown. Kept for a user who left the organization (createdByLeft)
        * @example Ana Petrovic
        */
       createdByName?: string;
+      /**
+       * @description True when the creator's account was deleted: they left the organization (KG-77)
+       * @example false
+       */
+      createdByLeft?: boolean;
       /**
        * @description True when the caller may not change the test: a viewer, a TENANT_USER for a test someone else created, or an ADMIN viewing another workspace (ADR013, ADR017)
        * @example false
@@ -6138,6 +6163,52 @@ export interface operations {
         content?: never;
       };
       /** @description Storage or the sign-in service failed; nothing of the workspace's rows was deleted, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  leaveTenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Left; the account is deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sign-in is off (security mode fixed) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an organization, the last TENANT_ADMIN of it, or an ADMIN, whose account is never deleted */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The sign-in service failed; nothing changed, try again */
       503: {
         headers: {
           [name: string]: unknown;

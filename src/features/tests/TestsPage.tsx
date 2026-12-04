@@ -62,6 +62,10 @@ const settingsLabel = (t: TestDto) =>
     .map((v) => humanize(v!))
     .join(' · ');
 
+/** The creator's name, marked when they left the organization (KG-77): their tests stay. */
+const creatorLabel = (t: TestDto) =>
+  t.createdByLeft ? `${t.createdByName ?? 'Former member'} (left)` : t.createdByName;
+
 const generatedAt = (t: TestDto) => t.generationFinishedAt ?? t.generationFailedAt ?? t.generationStartedAt;
 
 const sortValue = (t: TestDto, key: ColumnKey): SortValue => {
@@ -77,7 +81,7 @@ const sortValue = (t: TestDto, key: ColumnKey): SortValue => {
     case 'settings':
       return settingsLabel(t);
     case 'createdBy':
-      return t.createdByName;
+      return creatorLabel(t);
     case 'generated':
       return generatedAt(t);
   }
@@ -123,7 +127,7 @@ export function TestsPage() {
   // The search matches the name, the number or the topics a test was generated from.
   const matches = (t: TestDto) =>
     !debouncedSearch ||
-    [t.name, `#${t.id}`, String(t.id), sourceLabel(t), organization ? t.createdByName : undefined].some(
+    [t.name, `#${t.id}`, String(t.id), sourceLabel(t), organization ? creatorLabel(t) : undefined].some(
       (text) => text?.toLowerCase().includes(debouncedSearch),
     );
   const sorted = sortRows((tests ?? []).filter(matches), sort, sortValue);
@@ -264,8 +268,17 @@ export function TestsPage() {
                       )}
                       {organization && shown('createdBy') && (
                         <Table.Td>
-                          <Text size="sm" truncate={layout.truncate} title={t.createdByName}>
-                            {t.createdByName ?? '—'}
+                          <Text
+                            size="sm"
+                            truncate={layout.truncate}
+                            c={t.createdByLeft ? 'dimmed' : undefined}
+                            title={
+                              t.createdByLeft
+                                ? `${t.createdByName ?? 'The creator'} left the organization`
+                                : t.createdByName
+                            }
+                          >
+                            {creatorLabel(t) ?? '—'}
                           </Text>
                         </Table.Td>
                       )}

@@ -20,6 +20,8 @@ export function DeleteWorkspaceModal({
   onConfirm,
   pending,
   error,
+  errorTitle = 'Could not delete the workspace',
+  confirmIcon = <IconTrash size={16} />,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -31,6 +33,10 @@ export function DeleteWorkspaceModal({
   onConfirm: () => void;
   pending: boolean;
   error: unknown;
+  /** Above the API's message when the action is refused or fails. */
+  errorTitle?: string;
+  /** On the confirm button. */
+  confirmIcon?: ReactNode;
 }) {
   const [typed, setTyped] = useState('');
   const value = typed.trim();
@@ -63,7 +69,7 @@ export function DeleteWorkspaceModal({
             autoComplete="off"
             data-autofocus
           />
-          {error != null && <ErrorAlert error={error} title="Could not delete the workspace" />}
+          {error != null && <ErrorAlert error={error} title={errorTitle} />}
           <Group justify="flex-end">
             <Button variant="default" onClick={close} disabled={pending}>
               Cancel
@@ -71,7 +77,7 @@ export function DeleteWorkspaceModal({
             <Button
               type="submit"
               color="red"
-              leftSection={<IconTrash size={16} />}
+              leftSection={confirmIcon}
               disabled={!confirmed}
               loading={pending}
             >

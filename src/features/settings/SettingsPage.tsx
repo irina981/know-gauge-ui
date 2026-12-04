@@ -37,7 +37,7 @@ import {
 } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useDeleteOwnWorkspace, useMe, useUsage } from '@/api/account';
+import { useDeleteOwnWorkspace, useLeaveOrganization, useMe, useUsage } from '@/api/account';
 import type { ThemePreference } from '@/api/types';
 import { endDeletedSession, useSession } from '@/app/auth';
 import { config } from '@/app/config';
@@ -220,6 +220,10 @@ function ProfileTab() {
       {session.enabled && me?.tenantType === 'PERSONAL' && !me.roles?.includes('ADMIN') && (
         <DeleteAccountSection workspaceName={me.tenantName} />
       )}
+      {/* A member of an organization leaves it with their account; what they made stays (KG-77). */}
+      {session.enabled && me?.tenantType === 'ORGANIZATION' && !me.roles?.includes('ADMIN') && (
+        <LeaveOrganizationSection organizationName={me.tenantName} />
+      )}
     </Stack>
   );
 }
@@ -267,6 +271,63 @@ function DeleteAccountSection({ workspaceName }: { workspaceName?: string }) {
           Your workspace “{name}” is deleted with all its topics, documents, tests and attempts, and so is
           your account with its sign-in. You are signed out afterwards.
         </DeletionWarning>
+      </DeleteWorkspaceModal>
+    </Section>
+  );
+}
+
+/**
+ * Leaves the organization (KG-77): the account is deleted, everything the user created stays in the organization.
+ * The last tenant admin is refused by the server; its message shows in the dialog. Then ends the session.
+ */
+function LeaveOrganizationSection({ organizationName }: { organizationName?: string }) {
+  const [opened, setOpened] = useState(false);
+  const leave = useLeaveOrganization();
+  const name = organizationName ?? 'this organization';
+
+  return (
+    <Section
+      title="Leave organization"
+      description="Deletes your account. What you created stays in the organization."
+      danger
+    >
+      <Group justify="space-between" gap="md">
+        <Text size="sm" style={{ flex: '1 1 320px' }}>
+          You leave “{name}” and can no longer sign in with this account. The topics, documents, tests and
+          attempts you created stay there, marked as created by someone who left.
+        </Text>
+        <Button
+          color="red"
+          variant="light"
+          leftSection={<IconLogout size={16} />}
+          onClick={() => setOpened(true)}
+        >
+          Leave organization
+        </Button>
+      </Group>
+      <DeleteWorkspaceModal
+        opened={opened}
+        onClose={() => {
+          setOpened(false);
+          leave.reset();
+        }}
+        title="Leave the organization?"
+        workspaceName={name}
+        confirmLabel="Leave organization"
+        confirmIcon={<IconLogout size={16} />}
+        errorTitle="Could not leave the organization"
+        onConfirm={() => leave.mutate(undefined, { onSuccess: () => void endDeletedSession() })}
+        pending={leave.isPending || leave.isSuccess}
+        error={leave.error}
+      >
+        <DeletionWarning>
+          Your account and its sign-in are deleted, and you are signed out. The topics, documents, tests and
+          attempts you created stay in “{name}” for its other members. Signing up again with the same email
+          starts a new account, not a member of this organization.
+        </DeletionWarning>
+        <Text size="sm" c="dimmed">
+          If you are the organization’s last admin, make someone else an admin first.
+        </Text>
       </DeleteWorkspaceModal>
     </Section>
   );
