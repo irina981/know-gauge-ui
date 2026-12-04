@@ -241,12 +241,19 @@ export function UsersPage() {
                       )}
                       {shown('tenant') && (
                         <Table.Td>
-                          <Text size="sm" truncate={truncate} title={user.tenantName}>
-                            {user.tenantName}
-                          </Text>
-                          <Text size="xs" c="dimmed">
-                            {TYPE_LABELS[user.tenantType ?? ''] ?? user.tenantType}
-                          </Text>
+                          {/* A personal workspace is named after its user, so its name would only repeat theirs. */}
+                          {user.tenantType === 'PERSONAL' ? (
+                            <Text size="sm">{TYPE_LABELS.PERSONAL}</Text>
+                          ) : (
+                            <>
+                              <Text size="sm" truncate={truncate} title={user.tenantName}>
+                                {user.tenantName}
+                              </Text>
+                              <Text size="xs" c="dimmed">
+                                {TYPE_LABELS[user.tenantType ?? ''] ?? user.tenantType}
+                              </Text>
+                            </>
+                          )}
                         </Table.Td>
                       )}
                       {shown('roles') && (
