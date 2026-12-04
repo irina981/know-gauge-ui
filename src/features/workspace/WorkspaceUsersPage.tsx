@@ -5,6 +5,7 @@ import {
   Button,
   CopyButton,
   Group,
+  Menu,
   Modal,
   Paper,
   SegmentedControl,
@@ -20,25 +21,30 @@ import { notifications } from '@mantine/notifications';
 import {
   IconCheck,
   IconCopy,
+  IconDots,
   IconMailForward,
   IconSend,
   IconTrash,
+  IconUserMinus,
   IconUserPlus,
   IconUsers,
 } from '@tabler/icons-react';
 import { useState } from 'react';
-import { useMe } from '@/api/account';
+import { isOrganizationAdmin, useMe } from '@/api/account';
 import { useViewedWorkspace } from '@/app/viewedWorkspace';
 import {
   useInviteToOrganization,
   useOrganizationInvitations,
   useOrganizationUsers,
+  useRemoveOrganizationUser,
   useResendOrganizationInvitation,
   useRevokeOrganizationInvitation,
 } from '@/api/organization';
+import type { TenantUserDto } from '@/api/types';
 import { InvitationStatus } from '@/features/admin/WorkspaceInvitationsModal';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { confirmDelete } from '@/shared/confirm';
+import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
 import { countUnique, parseEmails } from '@/shared/emails';
 import { formatDateTime, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
@@ -72,7 +78,7 @@ export function WorkspaceUsersPage() {
         }
       />
       <Stack gap="xl">
-        <UsersSection myId={viewed ? undefined : me?.userId} />
+        <UsersSection myId={viewed ? undefined : me?.userId} canRemove={!viewed && isOrganizationAdmin(me)} />
         <InvitationsSection readOnly={!!viewed} />
       </Stack>
       <Modal opened={inviting} onClose={close} title="Invite people" size="lg" centered>
@@ -82,10 +88,33 @@ export function WorkspaceUsersPage() {
   );
 }
 
-function UsersSection({ myId }: { myId?: number }) {
+/** Why the user cannot be removed (KG-65), as the API would refuse it; undefined when they can. */
+function removalBlockedReason(user: TenantUserDto, users: TenantUserDto[], myId?: number) {
+  if (user.id === myId) return 'You cannot remove yourself. To leave, use Leave workspace in your Profile.';
+  if (user.roles?.includes('ADMIN')) return 'An application admin cannot be removed.';
+  const admins = users.filter((u) => u.roles?.includes('TENANT_ADMIN')).length;
+  if (user.roles?.includes('TENANT_ADMIN') && admins <= 1) {
+    return 'The last admin of this workspace cannot be removed.';
+  }
+  if (user.hasTestsWithAttempts) return 'They created tests that have attempts, so they cannot be removed.';
+  return undefined;
+}
+
+function displayName(user: TenantUserDto) {
+  return user.displayName ?? user.email ?? `User ${user.id}`;
+}
+
+function UsersSection({ myId, canRemove }: { myId?: number; canRemove: boolean }) {
   const { data: users, isLoading, error } = useOrganizationUsers();
+  const remove = useRemoveOrganizationUser();
+  const [removing, setRemoving] = useState<TenantUserDto | null>(null);
   if (isLoading) return <PageLoader />;
   if (error || !users) return <ErrorAlert error={error} title="Could not load the users" />;
+  const closeRemoval = () => {
+    setRemoving(null);
+    remove.reset();
+  };
+  const removingName = removing ? displayName(removing) : '';
   return (
     <Paper p={0}>
       <Table.ScrollContainer minWidth={760}>
@@ -97,11 +126,13 @@ function UsersSection({ myId }: { myId?: number }) {
               <Table.Th>Tests this month</Table.Th>
               <Table.Th>AI tokens this month</Table.Th>
               <Table.Th>Last seen</Table.Th>
+              {canRemove && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {users.map((user) => {
-              const name = user.displayName ?? user.email ?? `User ${user.id}`;
+              const name = displayName(user);
+              const blocked = removalBlockedReason(user, users, myId);
               return (
                 <Table.Tr key={user.id}>
                   <Table.Td>
@@ -145,14 +176,72 @@ function UsersSection({ myId }: { myId?: number }) {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : '—'}</Text>
+                    <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : 'Never'}</Text>
                   </Table.Td>
+                  {canRemove && (
+                    <Table.Td>
+                      <Group justify="flex-end" wrap="nowrap">
+                        <Menu position="bottom-end" withinPortal>
+                          <Menu.Target>
+                            <ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${name}`}>
+                              <IconDots size={18} />
+                            </ActionIcon>
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            {/* A disabled item gets no hover events, so the tooltip sits on a wrapper. */}
+                            <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
+                              <div>
+                                <Menu.Item
+                                  color="red"
+                                  leftSection={<IconUserMinus size={16} />}
+                                  disabled={!!blocked}
+                                  onClick={() => setRemoving(user)}
+                                >
+                                  Remove from workspace
+                                </Menu.Item>
+                              </div>
+                            </Tooltip>
+                          </Menu.Dropdown>
+                        </Menu>
+                      </Group>
+                    </Table.Td>
+                  )}
                 </Table.Tr>
               );
             })}
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+      <DeleteWorkspaceModal
+        // A new one per user, so nothing typed for the last one stays.
+        key={removing?.id ?? 'none'}
+        opened={removing != null}
+        onClose={closeRemoval}
+        title={`Remove ${removingName}?`}
+        workspaceName={removing?.email ?? removingName}
+        confirmLabel="Remove user"
+        confirmIcon={<IconUserMinus size={16} />}
+        errorTitle="Could not remove the user"
+        onConfirm={() =>
+          removing?.id != null &&
+          remove.mutate(removing.id, {
+            onSuccess: () => {
+              notifications.show({
+                color: 'teal',
+                message: `${removingName} was removed from the workspace`,
+              });
+              closeRemoval();
+            },
+          })
+        }
+        pending={remove.isPending}
+        error={remove.error}
+      >
+        <DeletionWarning>
+          The account of {removingName} is deleted: they can no longer sign in to KnowGauge. The topics,
+          documents and tests they created stay in this workspace.
+        </DeletionWarning>
+      </DeleteWorkspaceModal>
     </Paper>
   );
 }
