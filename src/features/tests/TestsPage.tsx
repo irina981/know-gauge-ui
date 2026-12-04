@@ -62,7 +62,7 @@ const settingsLabel = (t: TestDto) =>
     .map((v) => humanize(v!))
     .join(' · ');
 
-/** The creator's name, marked when they left the organization (KG-77): their tests stay. */
+/** The creator's name, marked when they left the workspace (KG-77): their tests stay. */
 const creatorLabel = (t: TestDto) =>
   t.createdByLeft ? `${t.createdByName ?? 'Former member'} (left)` : t.createdByName;
 
@@ -274,7 +274,7 @@ export function TestsPage() {
                             c={t.createdByLeft ? 'dimmed' : undefined}
                             title={
                               t.createdByLeft
-                                ? `${t.createdByName ?? 'The creator'} left the organization`
+                                ? `${t.createdByName ?? 'The creator'} left the workspace`
                                 : t.createdByName
                             }
                           >

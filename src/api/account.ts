@@ -67,9 +67,9 @@ export function useDeleteOwnWorkspace() {
 }
 
 /**
- * The signed-in member leaves their organization (KG-77): their account is deleted, what they created stays. The
+ * The signed-in member leaves their organization workspace (KG-77): their account is deleted, what they created stays. The
  * last tenant admin is refused (409). The token is refused afterwards: end the session with `endDeletedSession`.
  */
-export function useLeaveOrganization() {
+export function useLeaveWorkspace() {
   return useMutation({ mutationFn: () => unwrapVoid(api.POST('/api/me/leave')) });
 }

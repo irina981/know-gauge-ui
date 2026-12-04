@@ -37,7 +37,7 @@ import {
 } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useDeleteOwnWorkspace, useLeaveOrganization, useMe, useUsage } from '@/api/account';
+import { useDeleteOwnWorkspace, useLeaveWorkspace, useMe, useUsage } from '@/api/account';
 import type { ThemePreference } from '@/api/types';
 import { endDeletedSession, useSession } from '@/app/auth';
 import { config } from '@/app/config';
@@ -220,9 +220,9 @@ function ProfileTab() {
       {session.enabled && me?.tenantType === 'PERSONAL' && !me.roles?.includes('ADMIN') && (
         <DeleteAccountSection workspaceName={me.tenantName} />
       )}
-      {/* A member of an organization leaves it with their account; what they made stays (KG-77). */}
+      {/* A member of an organization workspace leaves it with their account; what they made stays (KG-77). */}
       {session.enabled && me?.tenantType === 'ORGANIZATION' && !me.roles?.includes('ADMIN') && (
-        <LeaveOrganizationSection organizationName={me.tenantName} />
+        <LeaveWorkspaceSection workspaceName={me.tenantName} />
       )}
     </Stack>
   );
@@ -277,18 +277,18 @@ function DeleteAccountSection({ workspaceName }: { workspaceName?: string }) {
 }
 
 /**
- * Leaves the organization (KG-77): the account is deleted, everything the user created stays in the organization.
+ * Leaves the workspace (KG-77): the account is deleted, everything the user created stays in the workspace.
  * The last tenant admin is refused by the server; its message shows in the dialog. Then ends the session.
  */
-function LeaveOrganizationSection({ organizationName }: { organizationName?: string }) {
+function LeaveWorkspaceSection({ workspaceName }: { workspaceName?: string }) {
   const [opened, setOpened] = useState(false);
-  const leave = useLeaveOrganization();
-  const name = organizationName ?? 'this organization';
+  const leave = useLeaveWorkspace();
+  const name = workspaceName ?? 'this workspace';
 
   return (
     <Section
-      title="Leave organization"
-      description="Deletes your account. What you created stays in the organization."
+      title="Leave workspace"
+      description="Deletes your account. What you created stays in the workspace."
       danger
     >
       <Group justify="space-between" gap="md">
@@ -302,7 +302,7 @@ function LeaveOrganizationSection({ organizationName }: { organizationName?: str
           leftSection={<IconLogout size={16} />}
           onClick={() => setOpened(true)}
         >
-          Leave organization
+          Leave workspace
         </Button>
       </Group>
       <DeleteWorkspaceModal
@@ -311,11 +311,11 @@ function LeaveOrganizationSection({ organizationName }: { organizationName?: str
           setOpened(false);
           leave.reset();
         }}
-        title="Leave the organization?"
+        title="Leave the workspace?"
         workspaceName={name}
-        confirmLabel="Leave organization"
+        confirmLabel="Leave workspace"
         confirmIcon={<IconLogout size={16} />}
-        errorTitle="Could not leave the organization"
+        errorTitle="Could not leave the workspace"
         onConfirm={() => leave.mutate(undefined, { onSuccess: () => void endDeletedSession() })}
         pending={leave.isPending || leave.isSuccess}
         error={leave.error}
@@ -323,10 +323,10 @@ function LeaveOrganizationSection({ organizationName }: { organizationName?: str
         <DeletionWarning>
           Your account and its sign-in are deleted, and you are signed out. The topics, documents, tests and
           attempts you created stay in “{name}” for its other members. Signing up again with the same email
-          starts a new account, not a member of this organization.
+          starts a new account, not a member of this workspace.
         </DeletionWarning>
         <Text size="sm" c="dimmed">
-          If you are the organization’s last admin, make someone else an admin first.
+          If you are the workspace’s last admin, make someone else an admin first.
         </Text>
       </DeleteWorkspaceModal>
     </Section>
