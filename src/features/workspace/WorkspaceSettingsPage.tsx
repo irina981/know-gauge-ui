@@ -1,4 +1,4 @@
-import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
@@ -15,6 +15,9 @@ import { groupSettings, settingHint } from '@/features/settings/settingValues';
 import { endDeletedSession } from '@/app/auth';
 import { ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
+
+/** Both panels share a width wide enough for the settings' two columns. */
+const PANEL_WIDTH = 1040;
 
 /**
  * The configuration of an organization workspace, for its tenant admins (ADR016): the models and the defaults of
@@ -77,36 +80,39 @@ function ConfigurationForm({ settings }: { settings: TenantSettingDto[] }) {
     });
 
   return (
-    <Paper p="lg" maw={760}>
+    <Paper p="lg" maw={PANEL_WIDTH}>
       <Stack gap="lg">
         <Text size="sm" c="dimmed">
           Leave a field empty to use the system value.
         </Text>
-        {groups.map(([group, groupItems]) => (
-          <Stack key={group} gap="md">
-            {groups.length > 1 && (
-              <Title order={3} fz="md">
-                {group}
-              </Title>
-            )}
-            {groupItems.map((setting) => {
-              const key = setting.key ?? '';
-              const draft = drafts[key] ?? '';
-              return (
-                <Stack key={key} gap={4}>
-                  <SettingInput
-                    setting={setting}
-                    draft={draft}
-                    onChange={(value) => setDrafts((d) => ({ ...d, [key]: value }))}
-                  />
-                  <Text size="xs" c="dimmed">
-                    {settingHint(setting, draft.trim())} {setting.description}
-                  </Text>
-                </Stack>
-              );
-            })}
-          </Stack>
-        ))}
+        {/* The groups side by side, so the page stays short enough to show the delete panel too. */}
+        <SimpleGrid cols={{ base: 1, md: Math.min(groups.length, 2) }} spacing="xl" verticalSpacing="lg">
+          {groups.map(([group, groupItems]) => (
+            <Stack key={group} gap="md">
+              {groups.length > 1 && (
+                <Title order={3} fz="md">
+                  {group}
+                </Title>
+              )}
+              {groupItems.map((setting) => {
+                const key = setting.key ?? '';
+                const draft = drafts[key] ?? '';
+                return (
+                  <Stack key={key} gap={4}>
+                    <SettingInput
+                      setting={setting}
+                      draft={draft}
+                      onChange={(value) => setDrafts((d) => ({ ...d, [key]: value }))}
+                    />
+                    <Text size="xs" c="dimmed">
+                      {settingHint(setting, draft.trim())} {setting.description}
+                    </Text>
+                  </Stack>
+                );
+              })}
+            </Stack>
+          ))}
+        </SimpleGrid>
         <Group justify="space-between" mt="sm">
           <Button
             variant="subtle"
@@ -154,7 +160,7 @@ function DeleteWorkspaceSection({
   const others = memberCount != null ? memberCount - 1 : undefined;
 
   return (
-    <Paper p="lg" maw={760} className="kg-settings-danger">
+    <Paper p="lg" maw={PANEL_WIDTH} className="kg-settings-danger">
       <Title order={3} fz="lg" mb={4}>
         Delete workspace
       </Title>
