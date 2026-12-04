@@ -83,10 +83,13 @@ function hasInvitations(tenant: TenantSummaryDto): boolean {
  * application admin (KG-70).
  */
 function whyNotDeletable(tenant: TenantSummaryDto): string | null {
-  if (tenant.type === 'ORGANIZATION') return 'Organizations cannot be deleted yet';
   if (tenant.type === 'LIBRARY') return 'Shared libraries cannot be deleted';
-  if (tenant.type !== 'PERSONAL') return 'Only personal workspaces can be deleted';
-  if (tenant.adminAccount) return "An application admin's workspace is never deleted";
+  if (tenant.type !== 'PERSONAL' && tenant.type !== 'ORGANIZATION') return 'This workspace cannot be deleted';
+  if (tenant.adminAccount) {
+    return tenant.type === 'ORGANIZATION'
+      ? "An application admin is a member, and an admin's account is never deleted"
+      : "An application admin's workspace is never deleted";
+  }
   return null;
 }
 
@@ -464,11 +467,20 @@ export function WorkspacesPage() {
         error={deleteTenant.error}
       >
         <DeletionWarning>
-          The personal workspace “{deleting?.name}” is deleted with all its topics, documents, tests and
-          attempts
-          {deleting?.ownerEmail ? (
-            <>, and so is the account of {deleting.ownerEmail} with its sign-in</>
-          ) : null}
+          {deleting?.type === 'ORGANIZATION' ? (
+            <>
+              The organization “{deleting.name}” is deleted with all its topics, documents, tests and
+              attempts, and so is the account of every member, with their sign-ins
+            </>
+          ) : (
+            <>
+              The personal workspace “{deleting?.name}” is deleted with all its topics, documents, tests and
+              attempts
+              {deleting?.ownerEmail ? (
+                <>, and so is the account of {deleting.ownerEmail} with its sign-in</>
+              ) : null}
+            </>
+          )}
           . Links to its shared tests and results stop working.
         </DeletionWarning>
       </DeleteWorkspaceModal>

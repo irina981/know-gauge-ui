@@ -1218,7 +1218,7 @@ export interface paths {
     post?: never;
     /**
      * Delete a tenant
-     * @description Deletes a personal workspace for good, with everything in it (topics, documents and their files, tests, attempts, settings, usage) and the account of the user in it, including the sign-in (ADR021). Organizations cannot be deleted yet, libraries never.
+     * @description Deletes a personal workspace or an organization for good, with everything in it (topics, documents and their files, tests, attempts, settings) and the account of every user in it, including the sign-in (ADR021). A library never.
      */
     delete: operations['deleteTenant'];
     options?: never;
@@ -1278,7 +1278,7 @@ export interface paths {
     post?: never;
     /**
      * Delete the current workspace
-     * @description Deletes the signed-in user's own personal workspace for good, with everything in it (topics, documents and their files, tests, attempts, settings, usage) and the user's account, including the sign-in (ADR021). Only its owner (or an ADMIN) may. Organization workspaces cannot be deleted yet. The user's token is refused afterwards: sign out.
+     * @description Deletes the signed-in user's own workspace for good, with everything in it (topics, documents and their files, tests, attempts, settings) and the account of every user in it, including the sign-in (ADR021). A personal workspace only its owner may delete, an organization only its TENANT_ADMIN (an ADMIN either). The caller's token is refused afterwards: sign out.
      */
     delete: operations['deleteTenant_1'];
     options?: never;
@@ -5911,7 +5911,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description An organization, a library or the workspace of an ADMIN, whose account is never deleted */
+      /** @description A library, or a workspace an ADMIN owns or is a member of: an admin's account is never deleted */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6008,14 +6008,14 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Not the owner of the workspace */
+      /** @description Not the owner of the personal workspace, or not a TENANT_ADMIN of the organization */
       403: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
-      /** @description An organization workspace, or the workspace of an ADMIN, whose account is never deleted */
+      /** @description A workspace an ADMIN owns or is a member of: an admin's account is never deleted */
       409: {
         headers: {
           [name: string]: unknown;

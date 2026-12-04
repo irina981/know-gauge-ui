@@ -1,17 +1,20 @@
 import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAdjustments } from '@tabler/icons-react';
+import { IconAdjustments, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
-import { useMe } from '@/api/account';
+import { useDeleteOwnWorkspace, useMe } from '@/api/account';
 import {
   useOrganizationSettings,
+  useOrganizationUsers,
   useResetOrganizationSettings,
   useSaveOrganizationSettings,
 } from '@/api/organization';
 import type { TenantSettingDto } from '@/api/types';
 import { SettingInput } from '@/features/settings/SettingInput';
 import { groupSettings, settingHint } from '@/features/settings/settingValues';
+import { endDeletedSession } from '@/app/auth';
 import { ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
+import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
 
 /**
  * The configuration of an organization workspace, for its tenant admins (ADR016): the models and the defaults of
@@ -28,7 +31,11 @@ export function WorkspaceSettingsPage() {
         description="Used for new tests of everyone in this workspace when the request does not choose them."
         icon={IconAdjustments}
       />
-      <ConfigurationForm />
+      <Stack gap="lg">
+        <ConfigurationForm />
+        {/* An application admin's account is never deleted, so neither is a workspace they are in (KG-70). */}
+        {!me?.roles?.includes('ADMIN') && <DeleteWorkspaceSection workspaceName={me?.tenantName} />}
+      </Stack>
     </>
   );
 }
@@ -115,6 +122,63 @@ function ConfigurationForm() {
           </Group>
         </Group>
       </Stack>
+    </Paper>
+  );
+}
+
+/**
+ * Deletes the organization with every member's account, the signed-in tenant admin's included (ADR021), then ends the
+ * session and opens the home page.
+ */
+function DeleteWorkspaceSection({ workspaceName }: { workspaceName?: string }) {
+  const [opened, setOpened] = useState(false);
+  const remove = useDeleteOwnWorkspace();
+  const { data: users } = useOrganizationUsers();
+  const name = workspaceName ?? 'this workspace';
+  const others = users ? users.length - 1 : undefined;
+
+  return (
+    <Paper p="lg" maw={760} className="kg-settings-danger">
+      <Title order={3} fz="lg" mb={4}>
+        Delete workspace
+      </Title>
+      <Text size="sm" c="dimmed" mb="md">
+        Deletes the workspace for good, with the accounts of everyone in it.
+      </Text>
+      <Group justify="space-between" gap="md">
+        <Text size="sm" style={{ flex: '1 1 320px' }}>
+          Everything in “{name}” is deleted: topics, documents, tests and attempts. You
+          {others ? ` and the ${others} other ${others === 1 ? 'member' : 'members'}` : ''} can no longer sign
+          in. Links to shared tests and results stop working.
+        </Text>
+        <Button
+          color="red"
+          variant="light"
+          leftSection={<IconTrash size={16} />}
+          onClick={() => setOpened(true)}
+        >
+          Delete workspace
+        </Button>
+      </Group>
+      <DeleteWorkspaceModal
+        opened={opened}
+        onClose={() => {
+          setOpened(false);
+          remove.reset();
+        }}
+        title="Delete this workspace?"
+        workspaceName={name}
+        confirmLabel="Delete workspace"
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => void endDeletedSession() })}
+        pending={remove.isPending || remove.isSuccess}
+        error={remove.error}
+      >
+        <DeletionWarning>
+          The workspace “{name}” is deleted with all its topics, documents, tests and attempts, and so is the
+          account of every member{others ? ` (${others + 1} people, you included)` : ', yours included'}, with
+          their sign-ins. You are signed out afterwards.
+        </DeletionWarning>
+      </DeleteWorkspaceModal>
     </Paper>
   );
 }
