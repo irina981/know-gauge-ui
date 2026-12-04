@@ -28,7 +28,7 @@ import { notifications } from '@mantine/notifications';
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/account';
-import { rememberViewedFrom } from '@/app/viewedWorkspace';
+import { OPEN_OWN_WORKSPACE, rememberViewedFrom } from '@/app/viewedWorkspace';
 import { useDeleteTenant, useTenantList } from '@/api/admin';
 import type { TenantSummaryDto } from '@/api/types';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
@@ -196,14 +196,19 @@ export function WorkspacesPage() {
     setPage(0);
   };
 
-  // The own and the shared library open the normal Library; any other workspace its own read-only pages.
+  // The own and the shared library open the normal Library; any other workspace its own read-only pages. The own
+  // workspace also expands in the sidebar, so Library shows as selected.
   const open = (tenant: TenantSummaryDto) => {
+    if (tenant.tenantId === me?.tenantId) {
+      navigate('/library', { state: OPEN_OWN_WORKSPACE });
+      return;
+    }
+    if (tenant.type === 'LIBRARY') {
+      navigate('/library');
+      return;
+    }
     rememberViewedFrom(tenant.tenantId!, 'workspaces');
-    navigate(
-      tenant.type === 'LIBRARY' || tenant.tenantId === me?.tenantId
-        ? '/library'
-        : `/admin/workspaces/${tenant.tenantId}/library`,
-    );
+    navigate(`/admin/workspaces/${tenant.tenantId}/library`);
   };
 
   const tenants = data?.content ?? [];

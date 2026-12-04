@@ -30,7 +30,7 @@ import {
   IconSparkles,
   IconUsers,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { ColorSchemeToggle, Wordmark } from '@/shared/components';
 import { useApplyStoredTheme } from '@/shared/themePreference';
@@ -243,7 +243,7 @@ export function Layout() {
   // The theme saved on the account wins over this browser's, e.g. after signing in on a new device.
   useApplyStoredTheme();
   const [opened, { toggle, close }] = useDisclosure();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   // A workspace opened from the Users list keeps Users highlighted, as its bar leads back there.
   const viewedTenant = /^\/admin\/workspaces\/(\d+)/.exec(pathname)?.[1];
   const viewedFromUsers = viewedTenant != null && viewedFrom(Number(viewedTenant)) === 'users';
@@ -254,8 +254,9 @@ export function Layout() {
   // A viewer generates no tests (ADR017), so the button is not shown to them.
   const { canCreateTests } = usePermissions();
   const nav = NAV.filter((item) => !item.organizationAdminOnly || isOrganizationAdmin(me));
-  // Admins mostly work in Administration, so their own workspace starts collapsed. Only its heading opens or
-  // closes it, never navigation, and the choice is kept for the next sign-in.
+  // Admins mostly work in Administration, so their own workspace starts collapsed. Its heading opens or closes it,
+  // and so does opening their own workspace from an admin list (OPEN_OWN_WORKSPACE); other navigation never does.
+  // The choice is kept for the next sign-in.
   const [toggled, setToggled] = useState<boolean | null>(null);
   const workspaceOpened = toggled ?? (!!me && wasWorkspaceOpened(me.userId));
   // Closed until the account is known, so an admin doesn't see it open first.
@@ -264,6 +265,12 @@ export function Layout() {
     setToggled(!workspaceOpened);
     rememberWorkspaceOpened(me?.userId, !workspaceOpened);
   };
+  const openOwnWorkspace = (state as { openOwnWorkspace?: boolean } | null)?.openOwnWorkspace === true;
+  useEffect(() => {
+    if (!openOwnWorkspace || !me) return;
+    setToggled(true);
+    rememberWorkspaceOpened(me.userId, true);
+  }, [openOwnWorkspace, me]);
 
   return (
     <AppShell

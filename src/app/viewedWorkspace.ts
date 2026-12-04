@@ -58,3 +58,9 @@ export function viewedFrom(tenantId: number): ViewedFrom {
     return 'workspaces';
   }
 }
+
+/**
+ * Navigation state for opening the admin's own workspace from an admin list (Workspaces, Users): the sidebar then
+ * expands their workspace, so its page shows as selected (Layout).
+ */
+export const OPEN_OWN_WORKSPACE = { openOwnWorkspace: true } as const;

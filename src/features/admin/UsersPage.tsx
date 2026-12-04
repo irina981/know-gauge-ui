@@ -21,7 +21,7 @@ import {
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/account';
-import { rememberViewedFrom } from '@/app/viewedWorkspace';
+import { OPEN_OWN_WORKSPACE, rememberViewedFrom } from '@/app/viewedWorkspace';
 import { useTenantList, useUserList } from '@/api/admin';
 import type { UserSummaryDto } from '@/api/types';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
@@ -128,7 +128,7 @@ export function UsersPage() {
   // The admin's own workspace opens the normal Library; any other its own read-only pages.
   const openWorkspace = (user: UserSummaryDto) => {
     if (user.tenantId === me?.tenantId) {
-      navigate('/library');
+      navigate('/library', { state: OPEN_OWN_WORKSPACE });
       return;
     }
     rememberViewedFrom(user.tenantId!, 'users');
