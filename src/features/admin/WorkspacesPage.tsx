@@ -2,7 +2,9 @@ import {
   ActionIcon,
   Badge,
   Button,
+  Checkbox,
   Group,
+  Menu,
   Paper,
   Progress,
   Select,
@@ -10,22 +12,27 @@ import {
   Text,
   TextInput,
   Tooltip,
+  VisuallyHidden,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import {
   IconAdjustmentsHorizontal,
   IconBuildingWarehouse,
   IconChevronRight,
+  IconDots,
   IconMailPlus,
   IconPlus,
   IconSearch,
+  IconTrash,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { notifications } from '@mantine/notifications';
+import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/account';
-import { useTenantList } from '@/api/admin';
+import { useDeleteTenant, useTenantList } from '@/api/admin';
 import type { TenantSummaryDto } from '@/api/types';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
+import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
 import { formatBytes, formatDateTime } from '@/shared/format';
 import { useSort } from '@/shared/table/sorting';
 import { ColumnHeader, ColumnPicker, TablePager } from '@/shared/table/TableControls';
@@ -58,11 +65,11 @@ const COLUMNS: TableColumn<ColumnKey>[] = [
   { key: 'createdAt', label: 'Created', width: 170, min: 100 },
 ];
 
-/** The last columns, with the row's buttons (invitations, settings, the arrow), keep their widths. */
-const INVITATIONS_WIDTH = 100;
-const SETTINGS_WIDTH = 84;
+/** The row's checkbox and its last columns (the actions menu, the arrow) keep their widths. */
+const SELECT_WIDTH = 44;
+const MENU_WIDTH = 52;
 const ARROW_WIDTH = 36;
-const ACTIONS_WIDTH = INVITATIONS_WIDTH + SETTINGS_WIDTH + ARROW_WIDTH;
+const ACTIONS_WIDTH = SELECT_WIDTH + MENU_WIDTH + ARROW_WIDTH;
 
 /**
  * Whether a row offers its invitations (ADR015): where some were sent, and where one can still be sent (an
@@ -72,6 +79,22 @@ function hasInvitations(tenant: TenantSummaryDto): boolean {
   if ((tenant.invitations ?? 0) > 0) return true;
   return tenant.type === 'ORGANIZATION' || (tenant.type === 'PERSONAL' && tenant.ownerUserId == null);
 }
+
+/**
+ * Why a workspace cannot be deleted here, or null when it can: only personal workspaces can (ADR021), and the admin's
+ * own goes with their account from Settings → Profile.
+ */
+function whyNotDeletable(tenant: TenantSummaryDto, ownTenantId: number | undefined): string | null {
+  if (tenant.type === 'ORGANIZATION') return 'Organizations cannot be deleted yet';
+  if (tenant.type === 'LIBRARY') return 'Shared libraries cannot be deleted';
+  if (tenant.type !== 'PERSONAL') return 'Only personal workspaces can be deleted';
+  if (tenant.tenantId === ownTenantId)
+    return 'Your own workspace: delete it with your account in Settings → Profile';
+  return null;
+}
+
+/** Stops a click in a cell (or in a menu opened from it) from opening the row's workspace. */
+const keepInCell = (event: MouseEvent) => event.stopPropagation();
 
 /**
  * An amount against its limit: red once the limit is reached (the work it limits is refused then), yellow from 80 %.
@@ -145,6 +168,10 @@ export function WorkspacesPage() {
   const { sort, changeSort } = useSort<ColumnKey>({ key: 'name', ascending: true }, () => setPage(0));
   const [limitsOf, setLimitsOf] = useState<TenantSummaryDto | null>(null);
   const [invitationsOf, setInvitationsOf] = useState<TenantSummaryDto | null>(null);
+  const [deleting, setDeleting] = useState<TenantSummaryDto | null>(null);
+  // The selected rows' tenant ids; they stay selected across pages until the filter changes.
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const deleteTenant = useDeleteTenant();
   const [creating, setCreating] = useState(false);
   const layout = useTableLayout({
     storageKey: 'kg.admin.workspaces',
@@ -164,10 +191,12 @@ export function WorkspacesPage() {
   const changeSearch = (value: string) => {
     setSearch(value);
     setPage(0);
+    setSelected(new Set());
   };
   const changeType = (value: string | null) => {
     setType(value);
     setPage(0);
+    setSelected(new Set());
   };
 
   // The own and the shared library open the normal Library; any other workspace its own read-only pages.
@@ -181,6 +210,41 @@ export function WorkspacesPage() {
   const tenants = data?.content ?? [];
   const total = data?.page.totalElements ?? 0;
   const filtered = !!debouncedSearch || !!type;
+
+  const pageIds = tenants.map((tenant) => tenant.tenantId!);
+  const selectedOnPage = pageIds.filter((id) => selected.has(id)).length;
+  const toggle = (id: number) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const togglePage = () =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (selectedOnPage === pageIds.length) pageIds.forEach((id) => next.delete(id));
+      else pageIds.forEach((id) => next.add(id));
+      return next;
+    });
+
+  const closeDelete = () => {
+    setDeleting(null);
+    deleteTenant.reset();
+  };
+  const confirmDelete = (tenant: TenantSummaryDto) =>
+    deleteTenant.mutate(tenant.tenantId!, {
+      onSuccess: () => {
+        notifications.show({ color: 'teal', message: `Deleted the workspace ${tenant.name}` });
+        setSelected((current) => {
+          const next = new Set(current);
+          next.delete(tenant.tenantId!);
+          return next;
+        });
+        // The last row of a later page: show the page before, which still has rows.
+        if (tenants.length === 1 && page > 0) setPage(page - 1);
+        closeDelete();
+      },
+    });
 
   return (
     <div>
@@ -217,6 +281,17 @@ export function WorkspacesPage() {
         <ColumnPicker layout={layout} />
       </Group>
 
+      {selected.size > 0 && (
+        <Group gap="sm" mb="xs">
+          <Text size="sm" fw={500}>
+            {selected.size} selected
+          </Text>
+          <Button variant="subtle" size="compact-sm" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </Button>
+        </Group>
+      )}
+
       {isLoading && <PageLoader />}
       {error && <ErrorAlert error={error} title="Could not load the workspaces" />}
       {data && tenants.length === 0 && (
@@ -232,159 +307,193 @@ export function WorkspacesPage() {
             <Table verticalSpacing="sm" highlightOnHover {...layout.tableProps}>
               <Table.Thead>
                 <Table.Tr>
+                  <Table.Th style={{ width: SELECT_WIDTH }}>
+                    <Checkbox
+                      aria-label="Select the workspaces on this page"
+                      checked={selectedOnPage > 0 && selectedOnPage === pageIds.length}
+                      indeterminate={selectedOnPage > 0 && selectedOnPage < pageIds.length}
+                      onChange={togglePage}
+                    />
+                  </Table.Th>
                   {layout.visibleColumns.map((c) => (
                     <ColumnHeader key={c.key} column={c} layout={layout} sort={sort} onSort={changeSort} />
                   ))}
-                  {/* Titled button columns; their widths add up to ACTIONS_WIDTH once columns are resized. */}
-                  <Table.Th style={{ width: INVITATIONS_WIDTH, textAlign: 'center' }}>
-                    <Text size="sm" fw={600}>
-                      Invitations
-                    </Text>
-                  </Table.Th>
-                  <Table.Th style={{ width: SETTINGS_WIDTH, textAlign: 'center' }}>
-                    <Text size="sm" fw={600}>
-                      Settings
-                    </Text>
+                  {/* With the checkbox column, their widths add up to ACTIONS_WIDTH once columns are resized. */}
+                  <Table.Th style={{ width: MENU_WIDTH }}>
+                    <VisuallyHidden>Actions</VisuallyHidden>
                   </Table.Th>
                   <Table.Th style={{ width: ARROW_WIDTH }} />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {tenants.map((tenant) => (
-                  <Table.Tr key={tenant.tenantId} className="kg-doc-row" onClick={() => open(tenant)}>
-                    <Table.Td>
-                      <Group gap="xs" wrap="nowrap">
-                        <Text size="sm" fw={500} truncate={truncate} title={tenant.name}>
-                          {tenant.name}
-                        </Text>
-                        {tenant.tenantId === me?.tenantId && (
-                          <Badge variant="light" size="sm" style={truncate ? { flexShrink: 0 } : undefined}>
-                            You
-                          </Badge>
-                        )}
-                        {tenant.ownLimits && (
-                          <Tooltip label="This workspace has limits of its own, which win over the System settings">
-                            <Badge
-                              variant="light"
-                              color="violet"
-                              size="sm"
-                              style={truncate ? { flexShrink: 0 } : undefined}
-                            >
-                              Own limits
-                            </Badge>
-                          </Tooltip>
-                        )}
-                      </Group>
-                    </Table.Td>
-                    {shown('type') && (
-                      <Table.Td>
-                        <Badge
-                          variant="light"
-                          color={
-                            tenant.type === 'LIBRARY'
-                              ? 'gray'
-                              : tenant.type === 'ORGANIZATION'
-                                ? 'violet'
-                                : 'brand'
-                          }
-                          size="sm"
-                        >
-                          {TYPE_LABELS[tenant.type ?? ''] ?? tenant.type}
-                        </Badge>
+                {tenants.map((tenant) => {
+                  const notDeletable = whyNotDeletable(tenant, me?.tenantId);
+                  return (
+                    <Table.Tr
+                      key={tenant.tenantId}
+                      className="kg-doc-row"
+                      onClick={() => open(tenant)}
+                      bg={selected.has(tenant.tenantId!) ? 'var(--mantine-primary-color-light)' : undefined}
+                    >
+                      <Table.Td onClick={keepInCell}>
+                        <Checkbox
+                          aria-label={`Select ${tenant.name}`}
+                          checked={selected.has(tenant.tenantId!)}
+                          onChange={() => toggle(tenant.tenantId!)}
+                        />
                       </Table.Td>
-                    )}
-                    {shown('owner') && (
                       <Table.Td>
-                        {tenant.ownerName || tenant.ownerEmail ? (
-                          <>
-                            <Text size="sm" truncate={truncate} title={tenant.ownerName ?? tenant.ownerEmail}>
-                              {tenant.ownerName ?? tenant.ownerEmail}
-                            </Text>
-                            {tenant.ownerName && tenant.ownerEmail && (
-                              <Text size="xs" c="dimmed" truncate={truncate} title={tenant.ownerEmail}>
-                                {tenant.ownerEmail}
-                              </Text>
-                            )}
-                          </>
-                        ) : (
-                          <Text size="sm" c="dimmed">
-                            —
+                        <Group gap="xs" wrap="nowrap">
+                          <Text size="sm" fw={500} truncate={truncate} title={tenant.name}>
+                            {tenant.name}
                           </Text>
-                        )}
+                          {tenant.tenantId === me?.tenantId && (
+                            <Badge variant="light" size="sm" style={truncate ? { flexShrink: 0 } : undefined}>
+                              You
+                            </Badge>
+                          )}
+                          {tenant.ownLimits && (
+                            <Tooltip label="This workspace has limits of its own, which win over the System settings">
+                              <Badge
+                                variant="light"
+                                color="violet"
+                                size="sm"
+                                style={truncate ? { flexShrink: 0 } : undefined}
+                              >
+                                Own limits
+                              </Badge>
+                            </Tooltip>
+                          )}
+                        </Group>
                       </Table.Td>
-                    )}
-                    {shown('topics') && <Table.Td>{tenant.topics}</Table.Td>}
-                    {shown('documents') && <Table.Td>{tenant.documents}</Table.Td>}
-                    {shown('storage') && (
-                      <Table.Td>
-                        <LimitCell
-                          used={tenant.storageBytes ?? 0}
-                          limit={tenant.storageLimitBytes ?? null}
-                          format={formatBytes}
-                          limitName="storage limit"
-                          reachedHint="Storage limit reached: new uploads are refused until documents are deleted"
-                        />
-                      </Table.Td>
-                    )}
-                    {shown('usage') && (
-                      <Table.Td>
-                        <LimitCell
-                          used={tenant.tokensThisMonth ?? 0}
-                          limit={tenant.tokenLimit ?? null}
-                          format={numberFormat.format}
-                          limitName="monthly limit"
-                          reachedHint="Monthly limit reached: new tests and regenerations are refused until next month"
-                        />
-                      </Table.Td>
-                    )}
-                    {shown('createdAt') && (
-                      <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                        <Text size="sm">{formatDateTime(tenant.createdAt)}</Text>
-                      </Table.Td>
-                    )}
-                    {/* Empty where the workspace has no invitations, so the columns stay aligned. */}
-                    <Table.Td>
-                      <Group justify="center" wrap="nowrap">
-                        {hasInvitations(tenant) && (
-                          <Tooltip label="Invitations to this workspace">
+                      {shown('type') && (
+                        <Table.Td>
+                          <Badge
+                            variant="light"
+                            color={
+                              tenant.type === 'LIBRARY'
+                                ? 'gray'
+                                : tenant.type === 'ORGANIZATION'
+                                  ? 'violet'
+                                  : 'brand'
+                            }
+                            size="sm"
+                          >
+                            {TYPE_LABELS[tenant.type ?? ''] ?? tenant.type}
+                          </Badge>
+                        </Table.Td>
+                      )}
+                      {shown('owner') && (
+                        <Table.Td>
+                          {tenant.ownerName || tenant.ownerEmail ? (
+                            <>
+                              <Text
+                                size="sm"
+                                truncate={truncate}
+                                title={tenant.ownerName ?? tenant.ownerEmail}
+                              >
+                                {tenant.ownerName ?? tenant.ownerEmail}
+                              </Text>
+                              {tenant.ownerName && tenant.ownerEmail && (
+                                <Text size="xs" c="dimmed" truncate={truncate} title={tenant.ownerEmail}>
+                                  {tenant.ownerEmail}
+                                </Text>
+                              )}
+                            </>
+                          ) : (
+                            <Text size="sm" c="dimmed">
+                              —
+                            </Text>
+                          )}
+                        </Table.Td>
+                      )}
+                      {shown('topics') && <Table.Td>{tenant.topics}</Table.Td>}
+                      {shown('documents') && <Table.Td>{tenant.documents}</Table.Td>}
+                      {shown('storage') && (
+                        <Table.Td>
+                          <LimitCell
+                            used={tenant.storageBytes ?? 0}
+                            limit={tenant.storageLimitBytes ?? null}
+                            format={formatBytes}
+                            limitName="storage limit"
+                            reachedHint="Storage limit reached: new uploads are refused until documents are deleted"
+                          />
+                        </Table.Td>
+                      )}
+                      {shown('usage') && (
+                        <Table.Td>
+                          <LimitCell
+                            used={tenant.tokensThisMonth ?? 0}
+                            limit={tenant.tokenLimit ?? null}
+                            format={numberFormat.format}
+                            limitName="monthly limit"
+                            reachedHint="Monthly limit reached: new tests and regenerations are refused until next month"
+                          />
+                        </Table.Td>
+                      )}
+                      {shown('createdAt') && (
+                        <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                          <Text size="sm">{formatDateTime(tenant.createdAt)}</Text>
+                        </Table.Td>
+                      )}
+                      {/* Portalled menus still bubble their clicks through this cell, which keeps them from the row. */}
+                      <Table.Td onClick={keepInCell}>
+                        <Menu position="bottom-end" withinPortal>
+                          <Menu.Target>
                             <ActionIcon
                               variant="subtle"
                               color="gray"
-                              aria-label={`Invitations to ${tenant.name}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setInvitationsOf(tenant);
-                              }}
+                              aria-label={`Actions for ${tenant.name}`}
                             >
-                              <IconMailPlus size={18} />
+                              <IconDots size={18} />
                             </ActionIcon>
-                          </Tooltip>
-                        )}
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      <Group justify="center" wrap="nowrap">
-                        <Tooltip label="Settings for this workspace">
-                          <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            aria-label={`Settings for ${tenant.name}`}
-                            onClick={(event) => {
-                              // The row opens the workspace; this opens its settings (configuration and limits) instead.
-                              event.stopPropagation();
-                              setLimitsOf(tenant);
-                            }}
-                          >
-                            <IconAdjustmentsHorizontal size={18} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      <IconChevronRight size={16} color="var(--mantine-color-dimmed)" />
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Item
+                              leftSection={<IconAdjustmentsHorizontal size={16} />}
+                              onClick={() => setLimitsOf(tenant)}
+                            >
+                              Settings
+                            </Menu.Item>
+                            {hasInvitations(tenant) && (
+                              <Menu.Item
+                                leftSection={<IconMailPlus size={16} />}
+                                onClick={() => setInvitationsOf(tenant)}
+                              >
+                                Invitations
+                              </Menu.Item>
+                            )}
+                            <Menu.Divider />
+                            {notDeletable ? (
+                              // data-disabled instead of disabled, so the tooltip still gets hover events.
+                              <Tooltip label={notDeletable} position="left" withinPortal>
+                                <Menu.Item
+                                  data-disabled
+                                  closeMenuOnClick={false}
+                                  leftSection={<IconTrash size={16} />}
+                                  onClick={(event) => event.preventDefault()}
+                                >
+                                  Delete workspace
+                                </Menu.Item>
+                              </Tooltip>
+                            ) : (
+                              <Menu.Item
+                                color="red"
+                                leftSection={<IconTrash size={16} />}
+                                onClick={() => setDeleting(tenant)}
+                              >
+                                Delete workspace
+                              </Menu.Item>
+                            )}
+                          </Menu.Dropdown>
+                        </Menu>
+                      </Table.Td>
+                      <Table.Td>
+                        <IconChevronRight size={16} color="var(--mantine-color-dimmed)" />
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
@@ -401,6 +510,27 @@ export function WorkspacesPage() {
       <WorkspaceLimitsModal tenant={limitsOf} onClose={() => setLimitsOf(null)} />
       <WorkspaceInvitationsModal tenant={invitationsOf} onClose={() => setInvitationsOf(null)} />
       <NewWorkspaceModal opened={creating} onClose={() => setCreating(false)} />
+      <DeleteWorkspaceModal
+        // A new one for each workspace, so nothing typed for one carries over to the next.
+        key={deleting?.tenantId}
+        opened={deleting != null}
+        onClose={closeDelete}
+        title="Delete this workspace?"
+        workspaceName={deleting?.name ?? ''}
+        confirmLabel="Delete workspace"
+        onConfirm={() => deleting && confirmDelete(deleting)}
+        pending={deleteTenant.isPending}
+        error={deleteTenant.error}
+      >
+        <DeletionWarning>
+          The personal workspace “{deleting?.name}” is deleted with all its topics, documents, tests and
+          attempts
+          {deleting?.ownerEmail ? (
+            <>, and so is the account of {deleting.ownerEmail} with its sign-in</>
+          ) : null}
+          . Links to its shared tests and results stop working.
+        </DeletionWarning>
+      </DeleteWorkspaceModal>
     </div>
   );
 }

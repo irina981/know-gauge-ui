@@ -116,6 +116,19 @@ export function useResetWorkspaceSettings(tenantId: number) {
   });
 }
 
+/**
+ * Deletes a personal workspace for good, with its content and the account of its user (ADR021). Organizations and
+ * libraries are refused (409).
+ */
+export function useDeleteTenant() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tenantId: number) =>
+      unwrapVoid(api.DELETE('/api/admin/tenants/{id}', { params: { path: { id: tenantId } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: adminKeys.tenants }),
+  });
+}
+
 export const settingsKeys = {
   values: ['admin', 'settings', 'values'] as const,
   tokenPrices: ['admin', 'settings', 'token-prices'] as const,
