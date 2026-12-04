@@ -1,4 +1,4 @@
-import { createTheme, type MantineColorsTuple } from '@mantine/core';
+import { createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core';
 
 /**
  * KnowGauge brand.
@@ -75,5 +75,37 @@ export const theme = createTheme({
     Badge: { defaultProps: { radius: 'sm' } },
     Modal: { defaultProps: { radius: 'lg', overlayProps: { blur: 3, backgroundOpacity: 0.45 } } },
     Tooltip: { defaultProps: { withArrow: true } },
+  },
+});
+
+/**
+ * A colour's look in dark mode, muted to sit on the charcoal like the soft tones of brand.css (kg-tone): a filled
+ * background, a tint (as "r, g, b") for light variants, and the text of light variants, outlines and `c`.
+ */
+function mutedDark(name: string, filled: string, filledHover: string, tint: string, text: string) {
+  return {
+    [`--mantine-color-${name}-filled`]: filled,
+    [`--mantine-color-${name}-filled-hover`]: filledHover,
+    [`--mantine-color-${name}-light`]: `rgba(${tint}, 0.14)`,
+    [`--mantine-color-${name}-light-hover`]: `rgba(${tint}, 0.2)`,
+    [`--mantine-color-${name}-light-color`]: text,
+    [`--mantine-color-${name}-outline`]: text,
+    [`--mantine-color-${name}-outline-hover`]: `rgba(${tint}, 0.06)`,
+    [`--mantine-color-${name}-text`]: text,
+  };
+}
+
+/**
+ * Dark mode only. Mantine's stock red, teal and lime are loud on the charcoal, and it colours the text of light
+ * variants with shade `primaryShade.dark - 5`, which is 0 (near white) with our dark shade 5. These keep their hue,
+ * muted: red for destructive actions and wrong answers, teal for success and right answers, lime (needle) for avatars.
+ */
+export const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: {},
+  dark: {
+    ...mutedDark('red', '#c25e5e', '#b05353', '214, 112, 112', '#e39d9d'),
+    ...mutedDark('teal', '#2bab8c', '#25977b', '56, 196, 160', '#7ed9c2'),
+    ...mutedDark('needle', '#97cc45', '#88b93c', '156, 214, 72', '#bfe48c'),
   },
 });

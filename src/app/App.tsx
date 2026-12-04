@@ -34,7 +34,7 @@ import {
 import { START_PATH } from './auth';
 import { Layout } from './Layout';
 import { queryClient } from './queryClient';
-import { theme } from './theme';
+import { cssVariablesResolver, theme } from './theme';
 
 /** URL -> page. Add new pages here. */
 const router = createBrowserRouter([
@@ -120,7 +120,7 @@ const router = createBrowserRouter([
 
 export function App() {
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto">
       <KgAuthProvider>
         <QueryClientProvider client={queryClient}>
           <ModalsProvider>

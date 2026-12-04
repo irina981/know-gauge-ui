@@ -831,8 +831,9 @@ body:has(.kg-col-resizer[data-dragging]) {
   border-top: 1px solid var(--mantine-color-default-border);
 }
 
+/* light-dark() also scopes it to the colour scheme, so it wins over the card border above in dark mode too. */
 .kg-settings-danger {
-  border-color: rgba(250, 82, 82, 0.35);
+  border-color: light-dark(rgba(250, 82, 82, 0.35), rgba(214, 112, 112, 0.4));
 }
 
 /* Theme choices: a small sketch of the app in each scheme. */

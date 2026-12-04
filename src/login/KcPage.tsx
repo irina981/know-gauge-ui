@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import DefaultPage from 'keycloakify/login/DefaultPage';
 import { lazy, Suspense } from 'react';
-import { theme } from '@/app/theme';
+import { cssVariablesResolver, theme } from '@/app/theme';
 import { useI18n } from './i18n';
 import type { KcContext } from './KcContext';
 import KgTemplate from './KgTemplate';
@@ -28,7 +28,7 @@ export default function KcPage({ kcContext }: { kcContext: KcContext }) {
   const common = { i18n, Template: KgTemplate, doUseDefaultCss: false } as const;
 
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto">
       <Suspense>
         {(() => {
           switch (kcContext.pageId) {
