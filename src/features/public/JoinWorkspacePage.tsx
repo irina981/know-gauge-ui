@@ -139,6 +139,8 @@ export function JoinWorkspacePage() {
   }
 
   const leaving = me.tenantName && me.tenantType !== 'LIBRARY' ? me.tenantName : null;
+  // A personal workspace left by joining is deleted with everything in it (ADR021); an organization stays.
+  const deletesPersonal = me.tenantType === 'PERSONAL';
   return (
     <Card>
       <Group gap="sm" mb="xs" wrap="nowrap">
@@ -153,7 +155,19 @@ export function JoinWorkspacePage() {
           {/* An organization's invitation may give any role (ADR016), which the preview does not carry. */}
           {invitation.tenantType === 'ORGANIZATION' ? '' : ', as its owner'}.
         </Text>
-        {leaving && (
+        {leaving && deletesPersonal && (
+          <Alert
+            color="red"
+            variant="light"
+            icon={<IconAlertTriangle size={18} />}
+            title="Your workspace is deleted"
+          >
+            You now work in your personal workspace “{leaving}”. Joining deletes it for good, with all its
+            topics, documents, tests and attempts, and links to its shared tests and results stop working.
+            This cannot be undone.
+          </Alert>
+        )}
+        {leaving && !deletesPersonal && (
           <Alert
             color="orange"
             variant="light"
@@ -178,7 +192,7 @@ export function JoinWorkspacePage() {
               })
             }
           >
-            Accept and join
+            {leaving && deletesPersonal ? 'Delete my workspace and join' : 'Accept and join'}
           </Button>
         </Group>
       </Stack>

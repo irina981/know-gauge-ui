@@ -140,7 +140,7 @@ export function NewWorkspaceModal({ opened, onClose }: { opened: boolean; onClos
           {type === 'PERSONAL' && (
             <TextInput
               label="Email of the owner"
-              description="They get an email with a link to accept. If they already use KnowGauge, accepting moves them here; their current workspace keeps its content."
+              description="They get an email with a link to accept. If they already use KnowGauge, accepting moves them here and deletes their personal workspace with everything in it."
               withAsterisk
               type="email"
               placeholder="ana@example.com"
@@ -150,7 +150,7 @@ export function NewWorkspaceModal({ opened, onClose }: { opened: boolean; onClos
           {type === 'ORGANIZATION' && (
             <Textarea
               label="Invite administrators"
-              description="Separate the addresses with commas or new lines. Each gets their own link. People who already use KnowGauge move to this workspace when they accept; their current workspace keeps its content."
+              description="Separate the addresses with commas or new lines. Each gets their own link. People who already use KnowGauge move to this workspace when they accept, and their personal workspace is deleted with everything in it."
               withAsterisk
               placeholder={'ana@example.com\nmarko@example.com'}
               autosize
