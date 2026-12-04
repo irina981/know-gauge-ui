@@ -6,17 +6,16 @@
   <title>Privacy policy – KnowGauge</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <script>
-    // Use the theme chosen on the landing page (kg-theme), light otherwise, like the landing page itself.
-    var theme = 'light';
+    // Use the theme chosen on the landing page (kg-theme). Without one, follow the system setting like the app does:
+    // the app runs on another origin, so its choice never reaches these pages.
     try {
       var saved = localStorage.getItem('kg-theme');
-      if (saved === 'light' || saved === 'dark') theme = saved;
+      if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
     } catch (e) {}
-    document.documentElement.setAttribute('data-theme', theme);
   </script>
   <style>
     :root { color-scheme: light dark; --text: #1a1b25; --dimmed: #5c6070; --bg: #f5f6fb; --accent: #4c6ef5; }
-    /* Same theme as the landing page: its saved choice (kg-theme), light otherwise. */
+    /* The landing page's saved choice (kg-theme), the system setting otherwise. */
     :root[data-theme="dark"] { --text: #e6e8ee; --dimmed: #9ba0ad; --bg: #23262e; --accent: #748ffc; color-scheme: dark; }
     :root[data-theme="light"] { color-scheme: light; }
     @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --text: #e6e8ee; --dimmed: #9ba0ad; --bg: #23262e; --accent: #748ffc; } }
