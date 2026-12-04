@@ -18,7 +18,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SystemSettingsPage } from '@/features/admin/SystemSettingsPage';
 import { WorkspacesPage } from '@/features/admin/WorkspacesPage';
 import { UsersPage } from '@/features/admin/UsersPage';
-import { WorkspaceScope } from './WorkspaceScope';
+import { RequireViewedOrganization, WorkspaceScope } from './WorkspaceScope';
 import { GenerateTestPage } from '@/features/tests/GenerateTestPage';
 import { TestsPage } from '@/features/tests/TestsPage';
 import { TestReviewPage } from '@/features/review/TestReviewPage';
@@ -108,7 +108,14 @@ const router = createBrowserRouter([
                   { path: 'tests/:testId', element: <TestReviewPage /> },
                   { path: 'attempts', element: <AttemptsPage /> },
                   { path: 'attempts/:attemptId', element: <AttemptPage /> },
-                  { path: 'users', element: <WorkspaceUsersPage /> },
+                  // Organizations only, like the sidebar entries of their tenant admins.
+                  {
+                    element: <RequireViewedOrganization />,
+                    children: [
+                      { path: 'users', element: <WorkspaceUsersPage /> },
+                      { path: 'settings', element: <WorkspaceSettingsPage /> },
+                    ],
+                  },
                 ],
               },
             ],

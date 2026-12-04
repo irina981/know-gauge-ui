@@ -5,7 +5,7 @@ import { useTenant } from '@/api/admin';
 import { setViewedTenant } from '@/api/client';
 import { ErrorAlert, PageLoader } from '@/shared/components';
 import { queryClient } from './queryClient';
-import { ViewedWorkspaceContext, type ViewedWorkspace } from './viewedWorkspace';
+import { useViewedWorkspace, ViewedWorkspaceContext, type ViewedWorkspace } from './viewedWorkspace';
 import { WorkspaceViewBar } from './WorkspaceViewBar';
 
 /** Cached topics, tests and attempts belong to one workspace: forget them on the way in and out. */
@@ -47,8 +47,19 @@ export function WorkspaceScope() {
   };
   return (
     <ViewedWorkspaceContext.Provider value={viewed}>
-      <WorkspaceViewBar name={viewed.name} basePath={viewed.basePath} />
+      <WorkspaceViewBar name={viewed.name} type={viewed.type} basePath={viewed.basePath} />
       <Outlet />
     </ViewedWorkspaceContext.Provider>
   );
+}
+
+/**
+ * Pages of a viewed workspace that only an organization has (Users, Workspace settings), as only its tenant admins see
+ * them in the sidebar. Other workspaces open their Library.
+ */
+export function RequireViewedOrganization() {
+  const viewed = useViewedWorkspace();
+  if (!viewed) return <Navigate to="/admin/workspaces" replace />;
+  if (viewed.type !== 'ORGANIZATION') return <Navigate to={`${viewed.basePath}/library`} replace />;
+  return <Outlet />;
 }

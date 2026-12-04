@@ -49,7 +49,7 @@ const numberFormat = new Intl.NumberFormat();
 /**
  * The people of an organization workspace, for its tenant admins (ADR016): who works in it with which roles, and
  * the invitations that bring more, each as admin, user or viewer. An admin viewing another workspace (ADR013) sees
- * the same lists, read-only, for any workspace type.
+ * the same lists, read-only, for an organization.
  */
 export function WorkspaceUsersPage() {
   const { data: me } = useMe();

@@ -1,4 +1,4 @@
-import { Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Button, Fieldset, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
@@ -13,6 +13,7 @@ import type { TenantSettingDto } from '@/api/types';
 import { SettingInput } from '@/features/settings/SettingInput';
 import { groupSettings, settingHint } from '@/features/settings/settingValues';
 import { endDeletedSession } from '@/app/auth';
+import { useViewedWorkspace } from '@/app/viewedWorkspace';
 import { ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
 
@@ -22,20 +23,23 @@ const PANEL_WIDTH = 1040;
 /**
  * The configuration of an organization workspace, for its tenant admins (ADR016): the models and the defaults of
  * new tests, which win over the System settings for everyone in it. Its limits are not here: an application admin
- * sets them (later the billing plan will).
+ * sets them (later the billing plan will). An admin viewing an organization (ADR013) sees the same values,
+ * read-only.
  */
 export function WorkspaceSettingsPage() {
   const { data: me, isLoading: meLoading } = useMe();
+  const viewed = useViewedWorkspace();
   // An application admin's account is never deleted, so neither is a workspace they are in (KG-70).
-  const deletable = !meLoading && !me?.roles?.includes('ADMIN');
+  const deletable = !viewed && !meLoading && !me?.roles?.includes('ADMIN');
   const settings = useOrganizationSettings();
   const users = useOrganizationUsers(deletable);
   // Both panels wait for all they show, so the page appears in its final layout at once.
   const loading = meLoading || settings.isLoading || (deletable && users.isLoading);
+  const workspaceName = viewed ? viewed.name : me?.tenantName;
   return (
     <>
       <PageHeader
-        eyebrow={me?.tenantName ? `${me.tenantName} workspace` : 'Workspace'}
+        eyebrow={`${workspaceName ? `${workspaceName} workspace` : 'Workspace'}${viewed ? ' · read-only' : ''}`}
         title="Workspace settings"
         description="Used for new tests of everyone in this workspace when the request does not choose them."
         icon={IconAdjustments}
@@ -47,10 +51,10 @@ export function WorkspaceSettingsPage() {
           {settings.error || !settings.data ? (
             <ErrorAlert error={settings.error} title="Could not load the settings" />
           ) : (
-            <ConfigurationForm settings={settings.data} />
+            <ConfigurationForm settings={settings.data} readOnly={!!viewed} />
           )}
           {deletable && (
-            <DeleteWorkspaceSection workspaceName={me?.tenantName} memberCount={users.data?.length} />
+            <DeleteWorkspaceSection workspaceName={workspaceName} memberCount={users.data?.length} />
           )}
         </Stack>
       )}
@@ -58,7 +62,8 @@ export function WorkspaceSettingsPage() {
   );
 }
 
-function ConfigurationForm({ settings }: { settings: TenantSettingDto[] }) {
+/** The settings' inputs; `readOnly` shows them disabled, without the buttons that change them. */
+function ConfigurationForm({ settings, readOnly }: { settings: TenantSettingDto[]; readOnly: boolean }) {
   const save = useSaveOrganizationSettings();
   const reset = useResetOrganizationSettings();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -82,62 +87,69 @@ function ConfigurationForm({ settings }: { settings: TenantSettingDto[] }) {
   return (
     <Paper p="lg" maw={PANEL_WIDTH}>
       <Stack gap="lg">
-        <Text size="sm" c="dimmed">
-          Leave a field empty to use the system value.
-        </Text>
+        {/* Read-only, every field is gray; each field's hint says whether it is the workspace's own value. */}
+        {!readOnly && (
+          <Text size="sm" c="dimmed">
+            Values in gray are the system values. Clear a field to use the system value again.
+          </Text>
+        )}
         {/* The groups side by side, so the page stays short enough to show the delete panel too. */}
-        <SimpleGrid cols={{ base: 1, md: Math.min(groups.length, 2) }} spacing="xl" verticalSpacing="lg">
-          {groups.map(([group, groupItems]) => (
-            <Stack key={group} gap="md">
-              {groups.length > 1 && (
-                <Title order={3} fz="md">
-                  {group}
-                </Title>
-              )}
-              {groupItems.map((setting) => {
-                const key = setting.key ?? '';
-                const draft = drafts[key] ?? '';
-                return (
-                  <Stack key={key} gap={4}>
-                    <SettingInput
-                      setting={setting}
-                      draft={draft}
-                      onChange={(value) => setDrafts((d) => ({ ...d, [key]: value }))}
-                    />
-                    <Text size="xs" c="dimmed">
-                      {settingHint(setting, draft.trim())} {setting.description}
-                    </Text>
-                  </Stack>
-                );
-              })}
-            </Stack>
-          ))}
-        </SimpleGrid>
-        <Group justify="space-between" mt="sm">
-          <Button
-            variant="subtle"
-            color="gray"
-            onClick={() => reset.mutate()}
-            loading={reset.isPending}
-            disabled={!hasOwnValues || save.isPending}
-          >
-            Use system values
-          </Button>
-          <Group gap="sm">
+        <Fieldset variant="unstyled" disabled={readOnly} p={0}>
+          <SimpleGrid cols={{ base: 1, md: Math.min(groups.length, 2) }} spacing="xl" verticalSpacing="lg">
+            {groups.map(([group, groupItems]) => (
+              <Stack key={group} gap="md">
+                {groups.length > 1 && (
+                  <Title order={3} fz="md">
+                    {group}
+                  </Title>
+                )}
+                {groupItems.map((setting) => {
+                  const key = setting.key ?? '';
+                  const draft = drafts[key] ?? '';
+                  return (
+                    <Stack key={key} gap={4}>
+                      <SettingInput
+                        setting={setting}
+                        draft={draft}
+                        onChange={(value) => setDrafts((d) => ({ ...d, [key]: value }))}
+                      />
+                      <Text size="xs" c="dimmed">
+                        {settingHint(setting, draft.trim())} {setting.description}
+                      </Text>
+                    </Stack>
+                  );
+                })}
+              </Stack>
+            ))}
+          </SimpleGrid>
+        </Fieldset>
+        {!readOnly && (
+          <Group justify="space-between" mt="sm">
             <Button
-              variant="default"
-              disabled={changed.length === 0}
-              onClick={() =>
-                setDrafts(Object.fromEntries(settings.map((s) => [s.key ?? '', s.ownValue ?? ''])))
-              }
+              variant="subtle"
+              color="gray"
+              onClick={() => reset.mutate()}
+              loading={reset.isPending}
+              disabled={!hasOwnValues || save.isPending}
             >
-              Discard changes
+              Use system values
             </Button>
-            <Button onClick={submit} loading={save.isPending} disabled={changed.length === 0}>
-              Save
-            </Button>
+            <Group gap="sm">
+              <Button
+                variant="default"
+                disabled={changed.length === 0}
+                onClick={() =>
+                  setDrafts(Object.fromEntries(settings.map((s) => [s.key ?? '', s.ownValue ?? ''])))
+                }
+              >
+                Discard changes
+              </Button>
+              <Button onClick={submit} loading={save.isPending} disabled={changed.length === 0}>
+                Save
+              </Button>
+            </Group>
           </Group>
-        </Group>
+        )}
       </Stack>
     </Paper>
   );

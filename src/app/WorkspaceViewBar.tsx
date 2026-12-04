@@ -1,5 +1,6 @@
 import { Button, Group, Tabs, Text, ThemeIcon } from '@mantine/core';
 import {
+  IconAdjustments,
   IconArrowLeft,
   IconBooks,
   IconChecklist,
@@ -9,22 +10,40 @@ import {
 } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-/** The pages of another user's workspace (ADR013): the admin's own pages, read-only. */
-const PAGES = [
+/**
+ * The pages of another user's workspace (ADR013), read-only: those its own users see in the sidebar. Users and
+ * Workspace settings only for an organization, as for its tenant admins.
+ */
+const VIEWED_PAGES = [
   { path: '/library', label: 'Library', icon: IconBooks },
   { path: '/tests', label: 'Tests', icon: IconChecklist },
   { path: '/attempts', label: 'Attempts', icon: IconClipboardCheck },
-  { path: '/users', label: 'Users', icon: IconUsers },
+  { path: '/users', label: 'Users', icon: IconUsers, organizationOnly: true },
+  { path: '/settings', label: 'Workspace settings', icon: IconAdjustments, organizationOnly: true },
 ];
 
+/** The pages of a viewed workspace of this type. */
+function viewedPages(type: string | undefined) {
+  return VIEWED_PAGES.filter((page) => !page.organizationOnly || type === 'ORGANIZATION');
+}
+
 /**
- * Above every page of another user's workspace (ADR013): whose it is, that it is read-only, its Library / Tests /
- * Attempts / Users tabs, and the way back. The sidebar stays the admin's own.
+ * Above every page of another user's workspace (ADR013): whose it is, that it is read-only, the tabs of its pages,
+ * and the way back. The sidebar stays the admin's own.
  */
-export function WorkspaceViewBar({ name, basePath }: { name: string; basePath: string }) {
+export function WorkspaceViewBar({
+  name,
+  type,
+  basePath,
+}: {
+  name: string;
+  type?: string;
+  basePath: string;
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const current = PAGES.find(({ path }) => pathname.startsWith(`${basePath}${path}`))?.path ?? null;
+  const pages = viewedPages(type);
+  const current = pages.find(({ path }) => pathname.startsWith(`${basePath}${path}`))?.path ?? null;
 
   return (
     <div className="kg-workspace-view-bar">
@@ -60,7 +79,7 @@ export function WorkspaceViewBar({ name, basePath }: { name: string; basePath: s
         classNames={{ list: 'kg-workspace-view-tabs' }}
       >
         <Tabs.List>
-          {PAGES.map(({ path, label, icon: Icon }) => (
+          {pages.map(({ path, label, icon: Icon }) => (
             <Tabs.Tab key={path} value={path} leftSection={<Icon size={16} stroke={1.7} />}>
               {label}
             </Tabs.Tab>
