@@ -1,5 +1,5 @@
-import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core';
+import { IconAlertTriangle, IconTrash } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { ErrorAlert } from './components';
 
@@ -84,11 +84,11 @@ export function DeleteWorkspaceModal({
   );
 }
 
-/** Says that nothing of a deleted workspace can be brought back. */
+/** Says that nothing of a deleted workspace can be brought back, as a warning like the join page's. */
 export function DeletionWarning({ children }: { children: ReactNode }) {
   return (
-    <Text size="sm">
-      {children} <b>This cannot be undone.</b>
-    </Text>
+    <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />} title="This cannot be undone">
+      {children}
+    </Alert>
   );
 }
