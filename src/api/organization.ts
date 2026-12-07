@@ -92,6 +92,29 @@ export function useChangeOrganizationUserRole() {
   });
 }
 
+/**
+ * Deactivates a user of the workspace (KG-73): their requests are refused at once and their sign-in is disabled.
+ * Refused (409) for yourself, an application admin and the last active admin.
+ */
+export function useDeactivateOrganizationUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) =>
+      unwrapVoid(api.POST('/api/tenant/users/{userId}/deactivate', { params: { path: { userId } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: organizationKeys.users }),
+  });
+}
+
+/** Reactivates a deactivated user of the workspace (KG-73), with the same account and role. */
+export function useActivateOrganizationUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) =>
+      unwrapVoid(api.POST('/api/tenant/users/{userId}/activate', { params: { path: { userId } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: organizationKeys.users }),
+  });
+}
+
 /** The workspace's configuration (CONFIG settings only; its limits are an application admin's). */
 export function useOrganizationSettings() {
   return useQuery({

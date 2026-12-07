@@ -8,13 +8,17 @@ import {
   Table,
   Text,
   TextInput,
+  Tooltip,
   VisuallyHidden,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
 import {
   IconBuildingWarehouse,
   IconChevronRight,
   IconDots,
+  IconPlayerPause,
+  IconPlayerPlay,
   IconSearch,
   IconUsers,
 } from '@tabler/icons-react';
@@ -22,12 +26,15 @@ import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/account';
 import { OPEN_OWN_WORKSPACE, rememberViewedFrom } from '@/app/viewedWorkspace';
-import { useTenantList, useUserList } from '@/api/admin';
+import { useSetUserActive, useTenantList, useUserList } from '@/api/admin';
 import type { UserSummaryDto } from '@/api/types';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
+import { confirmDelete } from '@/shared/confirm';
 import { formatDateTime } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
 import { ROLES } from '@/shared/roles';
+import { STATUS_FILTERS } from '@/shared/userStatus';
+import { UserStatusBadge } from '@/shared/UserStatusBadge';
 import { useSort } from '@/shared/table/sorting';
 import { ColumnHeader, ColumnPicker, TablePager } from '@/shared/table/TableControls';
 import { useTableLayout, type TableColumn } from '@/shared/table/useTableLayout';
@@ -39,8 +46,9 @@ const TYPE_LABELS: Record<string, string> = {
   LIBRARY: 'Shared library',
 };
 
-/** The columns; the server sorts by each of them but the roles. */
-type ColumnKey = 'name' | 'email' | 'tenant' | 'roles' | 'createdAt' | 'lastSeenAt' | 'tests' | 'usage';
+/** The columns; the server sorts by each of them but the roles and the status. */
+type ColumnKey =
+  'name' | 'email' | 'tenant' | 'roles' | 'status' | 'createdAt' | 'lastSeenAt' | 'tests' | 'usage';
 
 const SORTABLE: ReadonlySet<ColumnKey> = new Set([
   'name',
@@ -60,6 +68,7 @@ const COLUMNS: TableColumn<ColumnKey>[] = [
   { key: 'email', label: 'Email', width: 240, min: 120, hiddenByDefault: true },
   { key: 'tenant', label: 'Workspace', width: 240, min: 120 },
   { key: 'roles', label: 'Roles', width: 220, min: 100 },
+  { key: 'status', label: 'Status', width: 130, min: 90 },
   { key: 'createdAt', label: 'Joined', width: 170, min: 100 },
   { key: 'lastSeenAt', label: 'Last seen', width: 170, min: 100 },
   { key: 'tests', label: 'Tests this month', width: 150, min: 90 },
@@ -77,6 +86,19 @@ const ADMIN_FILTER = [
   { value: 'false', label: 'Not application admins' },
 ];
 
+/**
+ * Why an application admin cannot deactivate this user (KG-73), as the API would refuse it; undefined when they can.
+ * An organization's users are deactivated by its own tenant admins.
+ */
+function deactivationBlockedReason(user: UserSummaryDto, myId?: number) {
+  if (user.userId === myId) return 'You cannot deactivate yourself.';
+  if (user.roles?.includes('ADMIN')) return 'An application admin cannot be deactivated.';
+  if (user.tenantType !== 'PERSONAL') {
+    return 'Only users of a personal workspace are deactivated here; an organization’s admins deactivate its users.';
+  }
+  return undefined;
+}
+
 /** Stops a click in the actions cell (or in the menu opened from it) from opening the row's workspace. */
 const keepInCell = (event: MouseEvent) => event.stopPropagation();
 
@@ -92,6 +114,8 @@ export function UsersPage() {
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [admin, setAdmin] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const setActive = useSetUserActive();
   const [page, setPage] = useState(0);
   // A new filter, order or page size starts at the first page.
   const { sort, changeSort } = useSort<ColumnKey>({ key: 'name', ascending: true }, () => setPage(0));
@@ -113,6 +137,7 @@ export function UsersPage() {
     tenantId: tenantId ? Number(tenantId) : undefined,
     role: role ?? undefined,
     admin: admin == null ? undefined : admin === 'true',
+    active: status == null || status === 'all' ? undefined : status === 'active',
     page,
     size: layout.pageSize,
     sort: `${sort.key},${sort.ascending ? 'asc' : 'desc'}`,
@@ -137,7 +162,30 @@ export function UsersPage() {
 
   const users = data?.content ?? [];
   const total = data?.page.totalElements ?? 0;
-  const filtered = !!debouncedSearch || !!tenantId || !!role || admin != null;
+  const filtered = !!debouncedSearch || !!tenantId || !!role || admin != null || status != null;
+
+  const changeActive = (user: UserSummaryDto, active: boolean) => {
+    const name = user.displayName || user.email || `User ${user.userId}`;
+    setActive.mutate(
+      { userId: user.userId!, active },
+      {
+        onSuccess: () =>
+          notifications.show({
+            color: 'teal',
+            message: active ? `${name} was reactivated and can sign in again` : `${name} was deactivated`,
+          }),
+      },
+    );
+  };
+  const confirmDeactivation = (user: UserSummaryDto) => {
+    const name = user.displayName || user.email || `User ${user.userId}`;
+    confirmDelete({
+      title: `Deactivate ${name}?`,
+      message: `${name} can no longer sign in or use their workspace until you reactivate them. Their account and everything they created stay.`,
+      confirmLabel: 'Deactivate',
+      onConfirm: () => changeActive(user, false),
+    });
+  };
 
   return (
     <div>
@@ -185,6 +233,15 @@ export function UsersPage() {
           onChange={filter(setAdmin)}
           w={200}
         />
+        <Select
+          label="Status"
+          placeholder="Everyone"
+          clearable
+          data={STATUS_FILTERS.filter((f) => f.value !== 'all')}
+          value={status}
+          onChange={filter(setStatus)}
+          w={160}
+        />
         <ColumnPicker layout={layout} />
       </Group>
 
@@ -220,8 +277,14 @@ export function UsersPage() {
               <Table.Tbody>
                 {users.map((user) => {
                   const name = user.displayName || user.email || `User ${user.userId}`;
+                  const blocked = deactivationBlockedReason(user, me?.userId);
                   return (
-                    <Table.Tr key={user.userId} className="kg-doc-row" onClick={() => openWorkspace(user)}>
+                    <Table.Tr
+                      key={user.userId}
+                      className="kg-doc-row"
+                      onClick={() => openWorkspace(user)}
+                      style={user.deactivatedAt ? { opacity: 0.6 } : undefined}
+                    >
                       <Table.Td>
                         <Group gap="xs" wrap="nowrap">
                           <Text size="sm" fw={500} truncate={truncate} title={name}>
@@ -268,6 +331,14 @@ export function UsersPage() {
                           <RoleBadges roles={user.roles} />
                         </Table.Td>
                       )}
+                      {shown('status') && (
+                        <Table.Td>
+                          <UserStatusBadge
+                            deactivatedAt={user.deactivatedAt}
+                            deactivatedByName={user.deactivatedByName}
+                          />
+                        </Table.Td>
+                      )}
                       {shown('createdAt') && (
                         <Table.Td style={{ whiteSpace: 'nowrap' }}>
                           <Text size="sm">{formatDateTime(user.createdAt)}</Text>
@@ -288,7 +359,12 @@ export function UsersPage() {
                       <Table.Td onClick={keepInCell}>
                         <Menu position="bottom-end" withinPortal>
                           <Menu.Target>
-                            <ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${name}`}>
+                            <ActionIcon
+                              variant="subtle"
+                              color="gray"
+                              aria-label={`Actions for ${name}`}
+                              loading={setActive.isPending && setActive.variables?.userId === user.userId}
+                            >
                               <IconDots size={18} />
                             </ActionIcon>
                           </Menu.Target>
@@ -299,6 +375,28 @@ export function UsersPage() {
                             >
                               Open their workspace
                             </Menu.Item>
+                            {/* A disabled item gets no hover events, so the tooltip sits on a wrapper. */}
+                            <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
+                              <div>
+                                {user.deactivatedAt ? (
+                                  <Menu.Item
+                                    leftSection={<IconPlayerPlay size={16} />}
+                                    disabled={!!blocked}
+                                    onClick={() => changeActive(user, true)}
+                                  >
+                                    Reactivate
+                                  </Menu.Item>
+                                ) : (
+                                  <Menu.Item
+                                    leftSection={<IconPlayerPause size={16} />}
+                                    disabled={!!blocked}
+                                    onClick={() => confirmDeactivation(user)}
+                                  >
+                                    Deactivate
+                                  </Menu.Item>
+                                )}
+                              </div>
+                            </Tooltip>
                           </Menu.Dropdown>
                         </Menu>
                       </Table.Td>

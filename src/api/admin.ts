@@ -49,6 +49,8 @@ export interface UserListParams {
   tenantId?: number;
   role?: string;
   admin?: boolean;
+  /** true keeps active users, false deactivated ones (KG-73). */
+  active?: boolean;
   page?: number;
   size?: number;
   sort?: string;
@@ -65,6 +67,7 @@ export function useUserList(params: UserListParams) {
       if (params.tenantId != null) query.set('tenantId', String(params.tenantId));
       if (params.role) query.set('role', params.role);
       if (params.admin != null) query.set('admin', String(params.admin));
+      if (params.active != null) query.set('active', String(params.active));
       const data = await unwrap(
         api.GET('/api/admin/users', {
           params: { query: { pageable: {} } },
@@ -76,6 +79,23 @@ export function useUserList(params: UserListParams) {
     },
     // Keep the current page on screen while the next one loads.
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Deactivates or reactivates the user of a personal workspace (KG-73): a deactivated user's requests are refused at
+ * once and their sign-in is disabled. An organization's users are deactivated by its own tenant admins.
+ */
+export function useSetUserActive() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, active }: { userId: number; active: boolean }) =>
+      unwrapVoid(
+        active
+          ? api.POST('/api/admin/users/{userId}/activate', { params: { path: { userId } } })
+          : api.POST('/api/admin/users/{userId}/deactivate', { params: { path: { userId } } }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: adminKeys.users }),
   });
 }
 

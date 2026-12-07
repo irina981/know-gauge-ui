@@ -1,4 +1,5 @@
 import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts';
+import { useSyncExternalStore } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { configureApiAuth } from '@/api/client';
 import { authEnabled, config } from './config';
@@ -72,9 +73,32 @@ function signInAgain() {
   void userManager?.signinRedirect({ state: { returnTo } satisfies SignInState });
 }
 
+/**
+ * Whether the API refused the signed-in user because their account was deactivated (KG-73). Once set, the app shows
+ * only AccountDeactivatedPage: every other call would be refused too.
+ */
+let deactivated = false;
+const deactivationListeners = new Set<() => void>();
+
+function markDeactivated() {
+  if (deactivated) return;
+  deactivated = true;
+  deactivationListeners.forEach((listener) => listener());
+}
+
+export function useAccountDeactivated(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      deactivationListeners.add(listener);
+      return () => deactivationListeners.delete(listener);
+    },
+    () => deactivated,
+  );
+}
+
 // Every API call (except the participants' /api/public/**) carries the access token.
 if (userManager) {
-  configureApiAuth({ getAccessToken, onUnauthorized: signInAgain });
+  configureApiAuth({ getAccessToken, onUnauthorized: signInAgain, onDeactivated: markDeactivated });
 }
 
 /**
@@ -86,6 +110,12 @@ export async function endDeletedSession() {
   queryClient.clear();
   window.location.replace('/');
 }
+
+/**
+ * Ends the session of a deactivated account (KG-73) and opens the home page. Deactivating ended its Keycloak sessions
+ * and disabled the user, so only the stored tokens go, as for a deleted account.
+ */
+export const endDeactivatedSession = endDeletedSession;
 
 export interface Session {
   /** Sign-in is configured. When false, everyone is "signed in" and the other fields don't matter. */

@@ -25,6 +25,8 @@ import {
   IconCopy,
   IconDots,
   IconMailForward,
+  IconPlayerPause,
+  IconPlayerPlay,
   IconSend,
   IconTrash,
   IconUserCog,
@@ -36,7 +38,9 @@ import { useState } from 'react';
 import { isOrganizationAdmin, useMe } from '@/api/account';
 import { useViewedWorkspace } from '@/app/viewedWorkspace';
 import {
+  useActivateOrganizationUser,
   useChangeOrganizationUserRole,
+  useDeactivateOrganizationUser,
   useInviteToOrganization,
   useOrganizationInvitations,
   useOrganizationUsers,
@@ -52,6 +56,8 @@ import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceM
 import { countUnique, parseEmails } from '@/shared/emails';
 import { formatDateTime, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
+import { STATUS_FILTERS, type StatusFilter } from '@/shared/userStatus';
+import { UserStatusBadge } from '@/shared/UserStatusBadge';
 import { INVITABLE_ROLES, ROLES, roleLabel } from '@/shared/roles';
 
 const numberFormat = new Intl.NumberFormat();
@@ -92,12 +98,21 @@ export function WorkspaceUsersPage() {
   );
 }
 
+/** Whether this is a tenant admin who is not deactivated; a deactivated admin does not count as one (KG-73). */
+function isActiveAdmin(user: TenantUserDto) {
+  return !user.deactivatedAt && !!user.roles?.includes('TENANT_ADMIN');
+}
+
+/** Whether the user is the only active tenant admin, whom the workspace cannot lose. */
+function isLastActiveAdmin(user: TenantUserDto, users: TenantUserDto[]) {
+  return isActiveAdmin(user) && users.filter(isActiveAdmin).length <= 1;
+}
+
 /** Why the user cannot be removed (KG-65), as the API would refuse it; undefined when they can. */
 function removalBlockedReason(user: TenantUserDto, users: TenantUserDto[], myId?: number) {
   if (user.id === myId) return 'You cannot remove yourself. To leave, use Leave workspace in your Profile.';
   if (user.roles?.includes('ADMIN')) return 'An application admin cannot be removed.';
-  const admins = users.filter((u) => u.roles?.includes('TENANT_ADMIN')).length;
-  if (user.roles?.includes('TENANT_ADMIN') && admins <= 1) {
+  if (isLastActiveAdmin(user, users)) {
     return 'The last admin of this workspace cannot be removed.';
   }
   if (user.hasTestsWithAttempts) return 'They created tests that have attempts, so they cannot be removed.';
@@ -107,9 +122,18 @@ function removalBlockedReason(user: TenantUserDto, users: TenantUserDto[], myId?
 /** Why the user's role cannot be changed (KG-75), as the API would refuse it; undefined when it can. */
 function roleChangeBlockedReason(user: TenantUserDto, users: TenantUserDto[]) {
   if (user.roles?.includes('ADMIN')) return 'An application admin’s role is not changed here.';
-  const admins = users.filter((u) => u.roles?.includes('TENANT_ADMIN')).length;
-  if (user.roles?.includes('TENANT_ADMIN') && admins <= 1) {
+  if (isLastActiveAdmin(user, users)) {
     return 'The last admin of this workspace keeps the admin role. Make someone else an admin first.';
+  }
+  return undefined;
+}
+
+/** Why the user cannot be deactivated (KG-73), as the API would refuse it; undefined when they can. */
+function deactivationBlockedReason(user: TenantUserDto, users: TenantUserDto[], myId?: number) {
+  if (user.id === myId) return 'You cannot deactivate yourself.';
+  if (user.roles?.includes('ADMIN')) return 'An application admin cannot be deactivated.';
+  if (isLastActiveAdmin(user, users)) {
+    return 'The last active admin of this workspace cannot be deactivated. Make someone else an admin first.';
   }
   return undefined;
 }
@@ -204,6 +228,9 @@ function ChangeRoleModal({
 function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }) {
   const { data: users, isLoading, error } = useOrganizationUsers();
   const remove = useRemoveOrganizationUser();
+  const deactivate = useDeactivateOrganizationUser();
+  const activate = useActivateOrganizationUser();
+  const [status, setStatus] = useState<StatusFilter>('all');
   const [removing, setRemoving] = useState<TenantUserDto | null>(null);
   const [changingRole, setChangingRole] = useState<TenantUserDto | null>(null);
   if (isLoading) return <PageLoader />;
@@ -213,169 +240,248 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
     remove.reset();
   };
   const removingName = removing ? displayName(removing) : '';
+  const deactivatedCount = users.filter((u) => u.deactivatedAt).length;
+  const shown = users.filter((u) =>
+    status === 'all' ? true : status === 'active' ? !u.deactivatedAt : !!u.deactivatedAt,
+  );
+  const confirmDeactivation = (user: TenantUserDto) => {
+    const name = displayName(user);
+    confirmDelete({
+      title: `Deactivate ${name}?`,
+      message: `${name} can no longer sign in or use this workspace until you reactivate them. Their account, role and everything they created stay.`,
+      confirmLabel: 'Deactivate',
+      onConfirm: () =>
+        deactivate.mutate(user.id!, {
+          onSuccess: () => notifications.show({ color: 'teal', message: `${name} was deactivated` }),
+        }),
+    });
+  };
+  const reactivate = (user: TenantUserDto) =>
+    activate.mutate(user.id!, {
+      onSuccess: () =>
+        notifications.show({
+          color: 'teal',
+          message: `${displayName(user)} was reactivated and can sign in again`,
+        }),
+    });
   return (
-    <Paper p={0}>
-      <Table.ScrollContainer minWidth={760}>
-        <Table verticalSpacing="sm" horizontalSpacing="md">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Name</Table.Th>
-              <Table.Th>Roles</Table.Th>
-              <Table.Th>Tests this month</Table.Th>
-              <Table.Th>AI tokens this month</Table.Th>
-              <Table.Th>Last seen</Table.Th>
-              {canManage && <Table.Th />}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {users.map((user) => {
-              const name = displayName(user);
-              const blocked = removalBlockedReason(user, users, myId);
-              const roleBlocked = roleChangeBlockedReason(user, users);
-              return (
-                <Table.Tr key={user.id}>
-                  <Table.Td>
-                    <Group gap="sm" wrap="nowrap">
-                      <Avatar size={32} radius="xl" color="needle" name={name} />
-                      <div style={{ minWidth: 0 }}>
-                        <Group gap={6} wrap="nowrap">
-                          <Text size="sm" fw={600} truncate="end">
-                            {name}
-                          </Text>
-                          {user.id === myId && (
-                            <Badge size="xs" variant="outline" tt="none">
-                              You
-                            </Badge>
-                          )}
-                        </Group>
-                        {user.email && user.email !== name && (
-                          <Text size="xs" c="dimmed" truncate="end">
-                            {user.email}
-                          </Text>
-                        )}
-                      </div>
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    {canManage && !roleBlocked ? (
-                      <UnstyledButton
-                        onClick={() => setChangingRole(user)}
-                        aria-label={`Change the role of ${name}`}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <RoleBadges roles={user.roles} />
-                      </UnstyledButton>
-                    ) : (
-                      <RoleBadges roles={user.roles} />
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">
-                      {numberFormat.format(
-                        (user.usage?.llmInputTokens ?? 0) + (user.usage?.llmOutputTokens ?? 0),
-                      )}
-                    </Text>
-                    {!!user.usage?.llmCostUsd && (
-                      <Text size="xs" c="dimmed">
-                        {formatUsd(user.usage.llmCostUsd)}
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : 'Never'}</Text>
-                  </Table.Td>
-                  {canManage && (
+    <Stack gap="sm">
+      {deactivatedCount > 0 && (
+        <Group justify="flex-end">
+          <SegmentedControl
+            size="xs"
+            value={status}
+            onChange={(v) => setStatus(v as StatusFilter)}
+            data={STATUS_FILTERS}
+            aria-label="Show users by status"
+          />
+        </Group>
+      )}
+      <Paper p={0}>
+        <Table.ScrollContainer minWidth={760}>
+          <Table verticalSpacing="sm" horizontalSpacing="md">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Roles</Table.Th>
+                <Table.Th>Status</Table.Th>
+                <Table.Th>Tests this month</Table.Th>
+                <Table.Th>AI tokens this month</Table.Th>
+                <Table.Th>Last seen</Table.Th>
+                {canManage && <Table.Th />}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {shown.map((user) => {
+                const name = displayName(user);
+                const blocked = removalBlockedReason(user, users, myId);
+                const roleBlocked = roleChangeBlockedReason(user, users);
+                const deactivationBlocked = deactivationBlockedReason(user, users, myId);
+                const pending =
+                  (deactivate.isPending && deactivate.variables === user.id) ||
+                  (activate.isPending && activate.variables === user.id);
+                return (
+                  <Table.Tr key={user.id} style={user.deactivatedAt ? { opacity: 0.6 } : undefined}>
                     <Table.Td>
-                      <Group justify="flex-end" wrap="nowrap">
-                        <Menu position="bottom-end" withinPortal>
-                          <Menu.Target>
-                            <ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${name}`}>
-                              <IconDots size={18} />
-                            </ActionIcon>
-                          </Menu.Target>
-                          <Menu.Dropdown>
-                            {/* A disabled item gets no hover events, so each tooltip sits on a wrapper. */}
-                            <Tooltip
-                              label={roleBlocked}
-                              disabled={!roleBlocked}
-                              position="left"
-                              multiline
-                              w={260}
-                            >
-                              <div>
-                                <Menu.Item
-                                  leftSection={<IconUserCog size={16} />}
-                                  disabled={!!roleBlocked}
-                                  onClick={() => setChangingRole(user)}
-                                >
-                                  Change role
-                                </Menu.Item>
-                              </div>
-                            </Tooltip>
-                            <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
-                              <div>
-                                <Menu.Item
-                                  color="red"
-                                  leftSection={<IconUserMinus size={16} />}
-                                  disabled={!!blocked}
-                                  onClick={() => setRemoving(user)}
-                                >
-                                  Remove from workspace
-                                </Menu.Item>
-                              </div>
-                            </Tooltip>
-                          </Menu.Dropdown>
-                        </Menu>
+                      <Group gap="sm" wrap="nowrap">
+                        <Avatar size={32} radius="xl" color="needle" name={name} />
+                        <div style={{ minWidth: 0 }}>
+                          <Group gap={6} wrap="nowrap">
+                            <Text size="sm" fw={600} truncate="end">
+                              {name}
+                            </Text>
+                            {user.id === myId && (
+                              <Badge size="xs" variant="outline" tt="none">
+                                You
+                              </Badge>
+                            )}
+                          </Group>
+                          {user.email && user.email !== name && (
+                            <Text size="xs" c="dimmed" truncate="end">
+                              {user.email}
+                            </Text>
+                          )}
+                        </div>
                       </Group>
                     </Table.Td>
-                  )}
-                </Table.Tr>
-              );
-            })}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-      <ChangeRoleModal
-        // A new one per user, so it starts at that user's role.
-        key={`role-${changingRole?.id ?? 'none'}`}
-        user={changingRole}
-        isMe={changingRole != null && changingRole.id === myId}
-        onClose={() => setChangingRole(null)}
-      />
-      <DeleteWorkspaceModal
-        // A new one per user, so nothing typed for the last one stays.
-        key={removing?.id ?? 'none'}
-        opened={removing != null}
-        onClose={closeRemoval}
-        title={`Remove ${removingName}?`}
-        workspaceName={removing?.email ?? removingName}
-        confirmLabel="Remove user"
-        confirmIcon={<IconUserMinus size={16} />}
-        errorTitle="Could not remove the user"
-        onConfirm={() =>
-          removing?.id != null &&
-          remove.mutate(removing.id, {
-            onSuccess: () => {
-              notifications.show({
-                color: 'teal',
-                message: `${removingName} was removed from the workspace`,
-              });
-              closeRemoval();
-            },
-          })
-        }
-        pending={remove.isPending}
-        error={remove.error}
-      >
-        <DeletionWarning>
-          The account of {removingName} is deleted: they can no longer sign in to KnowGauge. The topics,
-          documents and tests they created stay in this workspace.
-        </DeletionWarning>
-      </DeleteWorkspaceModal>
-    </Paper>
+                    <Table.Td>
+                      {canManage && !roleBlocked ? (
+                        <UnstyledButton
+                          onClick={() => setChangingRole(user)}
+                          aria-label={`Change the role of ${name}`}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          <RoleBadges roles={user.roles} />
+                        </UnstyledButton>
+                      ) : (
+                        <RoleBadges roles={user.roles} />
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <UserStatusBadge
+                        deactivatedAt={user.deactivatedAt}
+                        deactivatedByName={user.deactivatedByName}
+                      />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">
+                        {numberFormat.format(
+                          (user.usage?.llmInputTokens ?? 0) + (user.usage?.llmOutputTokens ?? 0),
+                        )}
+                      </Text>
+                      {!!user.usage?.llmCostUsd && (
+                        <Text size="xs" c="dimmed">
+                          {formatUsd(user.usage.llmCostUsd)}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : 'Never'}</Text>
+                    </Table.Td>
+                    {canManage && (
+                      <Table.Td>
+                        <Group justify="flex-end" wrap="nowrap">
+                          <Menu position="bottom-end" withinPortal>
+                            <Menu.Target>
+                              <ActionIcon
+                                variant="subtle"
+                                color="gray"
+                                aria-label={`Actions for ${name}`}
+                                loading={pending}
+                              >
+                                <IconDots size={18} />
+                              </ActionIcon>
+                            </Menu.Target>
+                            <Menu.Dropdown>
+                              {/* A disabled item gets no hover events, so each tooltip sits on a wrapper. */}
+                              <Tooltip
+                                label={roleBlocked}
+                                disabled={!roleBlocked}
+                                position="left"
+                                multiline
+                                w={260}
+                              >
+                                <div>
+                                  <Menu.Item
+                                    leftSection={<IconUserCog size={16} />}
+                                    disabled={!!roleBlocked}
+                                    onClick={() => setChangingRole(user)}
+                                  >
+                                    Change role
+                                  </Menu.Item>
+                                </div>
+                              </Tooltip>
+                              {user.deactivatedAt ? (
+                                <Menu.Item
+                                  leftSection={<IconPlayerPlay size={16} />}
+                                  onClick={() => reactivate(user)}
+                                >
+                                  Reactivate
+                                </Menu.Item>
+                              ) : (
+                                <Tooltip
+                                  label={deactivationBlocked}
+                                  disabled={!deactivationBlocked}
+                                  position="left"
+                                  multiline
+                                  w={260}
+                                >
+                                  <div>
+                                    <Menu.Item
+                                      leftSection={<IconPlayerPause size={16} />}
+                                      disabled={!!deactivationBlocked}
+                                      onClick={() => confirmDeactivation(user)}
+                                    >
+                                      Deactivate
+                                    </Menu.Item>
+                                  </div>
+                                </Tooltip>
+                              )}
+                              <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
+                                <div>
+                                  <Menu.Item
+                                    color="red"
+                                    leftSection={<IconUserMinus size={16} />}
+                                    disabled={!!blocked}
+                                    onClick={() => setRemoving(user)}
+                                  >
+                                    Remove from workspace
+                                  </Menu.Item>
+                                </div>
+                              </Tooltip>
+                            </Menu.Dropdown>
+                          </Menu>
+                        </Group>
+                      </Table.Td>
+                    )}
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+        <ChangeRoleModal
+          // A new one per user, so it starts at that user's role.
+          key={`role-${changingRole?.id ?? 'none'}`}
+          user={changingRole}
+          isMe={changingRole != null && changingRole.id === myId}
+          onClose={() => setChangingRole(null)}
+        />
+        <DeleteWorkspaceModal
+          // A new one per user, so nothing typed for the last one stays.
+          key={removing?.id ?? 'none'}
+          opened={removing != null}
+          onClose={closeRemoval}
+          title={`Remove ${removingName}?`}
+          workspaceName={removing?.email ?? removingName}
+          confirmLabel="Remove user"
+          confirmIcon={<IconUserMinus size={16} />}
+          errorTitle="Could not remove the user"
+          onConfirm={() =>
+            removing?.id != null &&
+            remove.mutate(removing.id, {
+              onSuccess: () => {
+                notifications.show({
+                  color: 'teal',
+                  message: `${removingName} was removed from the workspace`,
+                });
+                closeRemoval();
+              },
+            })
+          }
+          pending={remove.isPending}
+          error={remove.error}
+        >
+          <DeletionWarning>
+            The account of {removingName} is deleted: they can no longer sign in to KnowGauge. The topics,
+            documents and tests they created stay in this workspace.
+          </DeletionWarning>
+        </DeleteWorkspaceModal>
+      </Paper>
+    </Stack>
   );
 }
 

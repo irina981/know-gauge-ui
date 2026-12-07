@@ -426,6 +426,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/tenant/users/{userId}/deactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Deactivate a user of the workspace
+     * @description Takes the user's access away until they are reactivated (KG-73): their requests are refused at once, also with a token issued before, and their sign-in is disabled (not deleted) with their sessions ended. Their account, roles and content stay. Not yourself, not an application admin and not the last active TENANT_ADMIN.
+     */
+    post: operations['deactivateTenantUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tenant/users/{userId}/activate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reactivate a user of the workspace
+     * @description Enables the user's sign-in again and lets their requests through (KG-73): they sign in with the same password and account, roles and content as before.
+     */
+    post: operations['activateTenantUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/tenant/invitations': {
     parameters: {
       query?: never;
@@ -675,6 +715,46 @@ export interface paths {
      * @description Saves the answers and scores the attempt. A question is correct only if the chosen options exactly match the answer key; questions left out count as wrong.
      */
     post: operations['submit_1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/users/{userId}/deactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Deactivate the user of a personal workspace
+     * @description Takes the user's access away until they are reactivated (KG-73): their requests are refused at once, also with a token issued before, and their sign-in is disabled (not deleted) with their sessions ended. Their account, roles and content stay. Only for the user of a personal workspace: an organization's tenant admins manage its users. Not yourself and not an application admin.
+     */
+    post: operations['deactivateUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/users/{userId}/activate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reactivate the user of a personal workspace
+     * @description Enables the user's sign-in again and lets their requests through (KG-73): they sign in with the same password and account as before.
+     */
+    post: operations['activateUser'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1251,7 +1331,7 @@ export interface paths {
     };
     /**
      * List users (filtered, sorted, paged)
-     * @description The users of every workspace with their workspace, roles, when they first signed in and were last seen, and the tests they created and the LLM tokens of their calls this calendar month (UTC). search matches the name or email; tenantId keeps the users of one workspace; role keeps the users who have that role (ADMIN, TENANT_ADMIN, TENANT_USER or TENANT_VIEWER); admin=true keeps only application admins, admin=false the others. Sort by name (default), email, tenant (its name), createdAt, lastSeenAt, tests or usage (this month's tokens).
+     * @description The users of every workspace with their workspace, roles, when they first signed in and were last seen, and the tests they created and the LLM tokens of their calls this calendar month (UTC). search matches the name or email; tenantId keeps the users of one workspace; role keeps the users who have that role (ADMIN, TENANT_ADMIN, TENANT_USER or TENANT_VIEWER); admin=true keeps only application admins, admin=false the others; active=true keeps only active users, active=false only deactivated ones (KG-73). Sort by name (default), email, tenant (its name), createdAt, lastSeenAt, tests or usage (this month's tokens).
      */
     get: operations['users'];
     put?: never;
@@ -2886,6 +2966,13 @@ export interface components {
       usage?: components['schemas']['UserUsageDto'];
       /** @description Whether the user created tests that have attempts; such a user cannot be removed (KG-65) */
       hasTestsWithAttempts?: boolean;
+      /**
+       * Format: date-time
+       * @description When the user was deactivated (KG-73); null while active
+       */
+      deactivatedAt?: string;
+      /** @description Who deactivated the user; null while active or if that user is no longer in the workspace */
+      deactivatedByName?: string;
     };
     /** @description What one user did and used in their tenant in the current calendar month (UTC) */
     UserUsageDto: {
@@ -3152,6 +3239,13 @@ export interface components {
        * @description LLM tokens (input + output) of the user's calls this calendar month (UTC), embeddings included
        */
       tokensThisMonth?: number;
+      /**
+       * Format: date-time
+       * @description When the user was deactivated (KG-73); null while active
+       */
+      deactivatedAt?: string;
+      /** @description Who deactivated the user; null while active or if that user was deleted */
+      deactivatedByName?: string;
     };
     PagedModelTenantSummaryDto: {
       content?: components['schemas']['TenantSummaryDto'][];
@@ -4495,6 +4589,109 @@ export interface operations {
       };
     };
   };
+  deactivateTenantUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deactivated, or already deactivated */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a TENANT_ADMIN, not an organization workspace, or another user's workspace viewed with X-KG-Tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user in this workspace */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Yourself, an application admin, or the last active TENANT_ADMIN */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The sign-in service failed; the user stays active, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  activateTenantUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Reactivated, or already active */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a TENANT_ADMIN, not an organization workspace, or another user's workspace viewed with X-KG-Tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user in this workspace */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The sign-in service failed; the user stays deactivated, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   tenantInvitations: {
     parameters: {
       query?: never;
@@ -5074,6 +5271,116 @@ export interface operations {
         content: {
           '*/*': components['schemas']['AttemptDetailDto'];
         };
+      };
+    };
+  };
+  deactivateUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deactivated, or already deactivated */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Yourself, an application admin, or a user who is not in a personal workspace */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The sign-in service failed; the user stays active, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  activateUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Reactivated, or already active */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A user who is not in a personal workspace */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The sign-in service failed; the user stays deactivated, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -6088,6 +6395,7 @@ export interface operations {
         tenantId?: number;
         role?: string;
         admin?: boolean;
+        active?: boolean;
         pageable: components['schemas']['Pageable'];
       };
       header?: never;

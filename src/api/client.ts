@@ -19,6 +19,8 @@ interface ApiAuth {
   getAccessToken: () => Promise<string | undefined>;
   /** Called when the API answers 401 although a token was sent: the session ended. */
   onUnauthorized: () => void;
+  /** Called when the API refuses the signed-in user because their account was deactivated (KG-73). */
+  onDeactivated: () => void;
 }
 
 let apiAuth: ApiAuth | null = null;
@@ -67,8 +69,21 @@ function tenantHeaderFor(url: string): string | undefined {
 
 export const TENANT_HEADER = 'X-KG-Tenant';
 
-function checkSession(response: Response, sentToken: boolean) {
-  if (response.status === 401 && sentToken) apiAuth?.onUnauthorized();
+/** The code of the API's 403 for a signed-in user whose account was deactivated (KG-73). */
+const ACCOUNT_DEACTIVATED = 'ACCOUNT_DEACTIVATED';
+
+async function checkSession(response: Response, sentToken: boolean) {
+  if (!sentToken) return;
+  if (response.status === 401) apiAuth?.onUnauthorized();
+  if (response.status === 403 && apiAuth) {
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => undefined);
+    if (body && typeof body === 'object' && (body as { code?: unknown }).code === ACCOUNT_DEACTIVATED) {
+      apiAuth.onDeactivated();
+    }
+  }
 }
 
 api.use({
@@ -79,8 +94,8 @@ api.use({
     if (tenant) request.headers.set(TENANT_HEADER, tenant);
     return request;
   },
-  onResponse({ request, response }) {
-    checkSession(response, request.headers.has('Authorization'));
+  async onResponse({ request, response }) {
+    await checkSession(response, request.headers.has('Authorization'));
     return response;
   },
 });
@@ -93,7 +108,7 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
   const tenant = tenantHeaderFor(url);
   if (tenant) headers.set(TENANT_HEADER, tenant);
   const response = await fetch(url, { ...init, headers });
-  checkSession(response, authorization !== undefined);
+  await checkSession(response, authorization !== undefined);
   return response;
 }
 

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { AuthProvider } from 'react-oidc-context';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { isOrganizationAdmin, useMe } from '@/api/account';
-import { START_PATH, userManager, useSession } from './auth';
+import { AccountDeactivatedPage } from './AccountDeactivatedPage';
+import { START_PATH, useAccountDeactivated, userManager, useSession } from './auth';
 
 /** Keeps the signed-in user (sign-in on); passes children through unchanged when sign-in is off. */
 export function KgAuthProvider({ children }: { children: ReactNode }) {
@@ -31,10 +32,12 @@ function FullPageLoader() {
 export function RequireAuth() {
   const session = useSession();
   const location = useLocation();
+  const deactivated = useAccountDeactivated();
   if (session.isLoading) return <FullPageLoader />;
   if (!session.isAuthenticated) {
     return <Navigate to="/" replace state={{ returnTo: location.pathname + location.search }} />;
   }
+  if (deactivated) return <AccountDeactivatedPage />;
   return <Outlet />;
 }
 
