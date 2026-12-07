@@ -8,6 +8,7 @@ import {
   Menu,
   Modal,
   Paper,
+  Radio,
   SegmentedControl,
   Stack,
   Table,
@@ -15,6 +16,7 @@ import {
   Textarea,
   Title,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -25,6 +27,7 @@ import {
   IconMailForward,
   IconSend,
   IconTrash,
+  IconUserCog,
   IconUserMinus,
   IconUserPlus,
   IconUsers,
@@ -115,29 +118,96 @@ function displayName(user: TenantUserDto) {
   return user.displayName ?? user.email ?? `User ${user.id}`;
 }
 
-function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }) {
-  const { data: users, isLoading, error } = useOrganizationUsers();
-  const remove = useRemoveOrganizationUser();
+/**
+ * Picks a user's one workspace role (KG-75). Hovering a role says what it may do, as on the role badges; an
+ * application admin's role is not shown here and is kept.
+ */
+function ChangeRoleModal({
+  user,
+  isMe,
+  onClose,
+}: {
+  user: TenantUserDto | null;
+  isMe: boolean;
+  onClose: () => void;
+}) {
+  const current = INVITABLE_ROLES.find((r) => user?.roles?.includes(r));
+  const [role, setRole] = useState<string | undefined>(current);
   const changeRole = useChangeOrganizationUserRole();
-  const [removing, setRemoving] = useState<TenantUserDto | null>(null);
-  if (isLoading) return <PageLoader />;
-  if (error || !users) return <ErrorAlert error={error} title="Could not load the users" />;
-  const changeTo = (user: TenantUserDto, role: string) => {
-    if (user.id == null) return;
-    const name = user.id === myId ? 'You are' : `${displayName(user)} is`;
+  const name = user ? displayName(user) : '';
+  const save = () => {
+    if (user?.id == null || !role) return;
     changeRole.mutate(
       { userId: user.id, role },
       {
-        onSuccess: () =>
+        onSuccess: () => {
+          const who = isMe ? 'You are' : `${name} is`;
           notifications.show({
             color: 'teal',
-            message: `${name} now ${role === 'TENANT_ADMIN' ? 'an' : 'a'} ${roleLabel(role).toLowerCase()} of this workspace`,
-          }),
-        onError: (e) =>
-          notifications.show({ color: 'red', title: 'Could not change the role', message: e.message }),
+            message: `${who} now ${role === 'TENANT_ADMIN' ? 'an' : 'a'} ${roleLabel(role).toLowerCase()} of this workspace`,
+          });
+          onClose();
+        },
       },
     );
   };
+  return (
+    <Modal opened={user != null} onClose={onClose} title={`Change the role of ${name}`} centered>
+      <Stack>
+        <Radio.Group value={role} onChange={setRole}>
+          <Stack gap="xs">
+            {INVITABLE_ROLES.map((r) => (
+              <Tooltip
+                key={r}
+                label={ROLES[r].description}
+                multiline
+                w={260}
+                openDelay={300}
+                position="right"
+              >
+                <Radio.Card value={r} radius="md" p="sm">
+                  <Group wrap="nowrap" gap="sm">
+                    <Radio.Indicator />
+                    <Text size="sm" fw={600}>
+                      {ROLES[r].label}
+                    </Text>
+                    {r === current && (
+                      <Badge size="xs" variant="outline" tt="none">
+                        Current
+                      </Badge>
+                    )}
+                  </Group>
+                </Radio.Card>
+              </Tooltip>
+            ))}
+          </Stack>
+        </Radio.Group>
+        {isMe && role !== current && current === 'TENANT_ADMIN' && (
+          <Text size="xs" c="dimmed">
+            You will no longer manage this workspace&apos;s users and settings.
+          </Text>
+        )}
+        {changeRole.error && <ErrorAlert error={changeRole.error} title="Could not change the role" />}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={!role || role === current} loading={changeRole.isPending}>
+            Change role
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }) {
+  const { data: users, isLoading, error } = useOrganizationUsers();
+  const remove = useRemoveOrganizationUser();
+  const [removing, setRemoving] = useState<TenantUserDto | null>(null);
+  const [changingRole, setChangingRole] = useState<TenantUserDto | null>(null);
+  if (isLoading) return <PageLoader />;
+  if (error || !users) return <ErrorAlert error={error} title="Could not load the users" />;
   const closeRemoval = () => {
     setRemoving(null);
     remove.reset();
@@ -161,6 +231,7 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
             {users.map((user) => {
               const name = displayName(user);
               const blocked = removalBlockedReason(user, users, myId);
+              const roleBlocked = roleChangeBlockedReason(user, users);
               return (
                 <Table.Tr key={user.id}>
                   <Table.Td>
@@ -186,7 +257,17 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
                     </Group>
                   </Table.Td>
                   <Table.Td>
-                    <RoleBadges roles={user.roles} />
+                    {canManage && !roleBlocked ? (
+                      <UnstyledButton
+                        onClick={() => setChangingRole(user)}
+                        aria-label={`Change the role of ${name}`}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <RoleBadges roles={user.roles} />
+                      </UnstyledButton>
+                    ) : (
+                      <RoleBadges roles={user.roles} />
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
@@ -216,35 +297,24 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
                             </ActionIcon>
                           </Menu.Target>
                           <Menu.Dropdown>
-                            <Menu.Label>Change role</Menu.Label>
-                            {INVITABLE_ROLES.map((role) => {
-                              const current = user.roles?.includes(role) ?? false;
-                              const roleBlocked = current ? undefined : roleChangeBlockedReason(user, users);
-                              return (
-                                <Tooltip
-                                  key={role}
-                                  label={roleBlocked}
-                                  disabled={!roleBlocked}
-                                  position="left"
-                                  multiline
-                                  w={260}
+                            {/* A disabled item gets no hover events, so each tooltip sits on a wrapper. */}
+                            <Tooltip
+                              label={roleBlocked}
+                              disabled={!roleBlocked}
+                              position="left"
+                              multiline
+                              w={260}
+                            >
+                              <div>
+                                <Menu.Item
+                                  leftSection={<IconUserCog size={16} />}
+                                  disabled={!!roleBlocked}
+                                  onClick={() => setChangingRole(user)}
                                 >
-                                  <div>
-                                    <Menu.Item
-                                      leftSection={
-                                        current ? <IconCheck size={16} /> : <span style={{ width: 16 }} />
-                                      }
-                                      disabled={current || !!roleBlocked || changeRole.isPending}
-                                      onClick={() => changeTo(user, role)}
-                                    >
-                                      {roleLabel(role)}
-                                    </Menu.Item>
-                                  </div>
-                                </Tooltip>
-                              );
-                            })}
-                            <Menu.Divider />
-                            {/* A disabled item gets no hover events, so the tooltip sits on a wrapper. */}
+                                  Change role
+                                </Menu.Item>
+                              </div>
+                            </Tooltip>
                             <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
                               <div>
                                 <Menu.Item
@@ -268,6 +338,13 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+      <ChangeRoleModal
+        // A new one per user, so it starts at that user's role.
+        key={`role-${changingRole?.id ?? 'none'}`}
+        user={changingRole}
+        isMe={changingRole != null && changingRole.id === myId}
+        onClose={() => setChangingRole(null)}
+      />
       <DeleteWorkspaceModal
         // A new one per user, so nothing typed for the last one stays.
         key={removing?.id ?? 'none'}
