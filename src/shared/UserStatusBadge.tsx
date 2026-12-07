@@ -1,29 +1,14 @@
-import { Badge, Tooltip } from '@mantine/core';
-import { formatDateTime } from '@/shared/format';
+import { Badge } from '@mantine/core';
 
-/**
- * Whether a user is active or deactivated (KG-73); hovering a deactivated one says when and by whom.
- */
-export function UserStatusBadge({
-  deactivatedAt,
-  deactivatedByName,
-}: {
-  deactivatedAt?: string | null;
-  deactivatedByName?: string | null;
-}) {
-  if (!deactivatedAt) {
-    return (
-      <Badge size="sm" variant="light" color="teal" tt="none">
-        Active
-      </Badge>
-    );
-  }
-  const by = deactivatedByName ? ` by ${deactivatedByName}` : '';
-  return (
-    <Tooltip label={`Deactivated on ${formatDateTime(deactivatedAt)}${by}`} multiline w={240}>
-      <Badge size="sm" variant="light" color="gray" tt="none">
-        Deactivated
-      </Badge>
-    </Tooltip>
+/** A user's status (KG-73): active, or deactivated by an admin. */
+export function UserStatusBadge({ status }: { status?: string | null }) {
+  return status === 'DEACTIVATED' ? (
+    <Badge size="sm" variant="light" color="gray" tt="none">
+      Deactivated
+    </Badge>
+  ) : (
+    <Badge size="sm" variant="light" color="teal" tt="none">
+      Active
+    </Badge>
   );
 }

@@ -1331,7 +1331,7 @@ export interface paths {
     };
     /**
      * List users (filtered, sorted, paged)
-     * @description The users of every workspace with their workspace, roles, when they first signed in and were last seen, and the tests they created and the LLM tokens of their calls this calendar month (UTC). search matches the name or email; tenantId keeps the users of one workspace; role keeps the users who have that role (ADMIN, TENANT_ADMIN, TENANT_USER or TENANT_VIEWER); admin=true keeps only application admins, admin=false the others; active=true keeps only active users, active=false only deactivated ones (KG-73). Sort by name (default), email, tenant (its name), createdAt, lastSeenAt, tests or usage (this month's tokens).
+     * @description The users of every workspace with their workspace, roles, when they first signed in and were last seen, and the tests they created and the LLM tokens of their calls this calendar month (UTC). search matches the name or email; tenantId keeps the users of one workspace; role keeps the users who have that role (ADMIN, TENANT_ADMIN, TENANT_USER or TENANT_VIEWER); admin=true keeps only application admins, admin=false the others; status keeps the users with that status, ACTIVE or DEACTIVATED (KG-73). Sort by name (default), email, tenant (its name), createdAt, lastSeenAt, tests or usage (this month's tokens).
      */
     get: operations['users'];
     put?: never;
@@ -2967,12 +2967,10 @@ export interface components {
       /** @description Whether the user created tests that have attempts; such a user cannot be removed (KG-65) */
       hasTestsWithAttempts?: boolean;
       /**
-       * Format: date-time
-       * @description When the user was deactivated (KG-73); null while active
+       * @description Whether the user may use KnowGauge (KG-73)
+       * @enum {string}
        */
-      deactivatedAt?: string;
-      /** @description Who deactivated the user; null while active or if that user is no longer in the workspace */
-      deactivatedByName?: string;
+      status?: 'ACTIVE' | 'DEACTIVATED';
     };
     /** @description What one user did and used in their tenant in the current calendar month (UTC) */
     UserUsageDto: {
@@ -3240,12 +3238,10 @@ export interface components {
        */
       tokensThisMonth?: number;
       /**
-       * Format: date-time
-       * @description When the user was deactivated (KG-73); null while active
+       * @description Whether the user may use KnowGauge (KG-73)
+       * @enum {string}
        */
-      deactivatedAt?: string;
-      /** @description Who deactivated the user; null while active or if that user was deleted */
-      deactivatedByName?: string;
+      status?: 'ACTIVE' | 'DEACTIVATED';
     };
     PagedModelTenantSummaryDto: {
       content?: components['schemas']['TenantSummaryDto'][];
@@ -6395,7 +6391,7 @@ export interface operations {
         tenantId?: number;
         role?: string;
         admin?: boolean;
-        active?: boolean;
+        status?: string;
         pageable: components['schemas']['Pageable'];
       };
       header?: never;
@@ -6413,7 +6409,7 @@ export interface operations {
           '*/*': components['schemas']['PagedModelUserSummaryDto'];
         };
       };
-      /** @description Unknown role or sort property */
+      /** @description Unknown role, status or sort property */
       400: {
         headers: {
           [name: string]: unknown;

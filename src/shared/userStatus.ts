@@ -1,8 +1,11 @@
-/** The status filter of a user list: everyone, only active or only deactivated users. */
-export type StatusFilter = 'all' | 'active' | 'deactivated';
+/** A user's status (KG-73), as the API names it. */
+export type UserStatus = 'ACTIVE' | 'DEACTIVATED';
 
-export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'deactivated', label: 'Deactivated' },
+export const USER_STATUSES: { value: UserStatus; label: string }[] = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'DEACTIVATED', label: 'Deactivated' },
 ];
+
+export function isDeactivated(user: { status?: string | null }): boolean {
+  return user.status === 'DEACTIVATED';
+}

@@ -33,7 +33,7 @@ import { confirmDelete } from '@/shared/confirm';
 import { formatDateTime } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
 import { ROLES } from '@/shared/roles';
-import { STATUS_FILTERS } from '@/shared/userStatus';
+import { isDeactivated, USER_STATUSES } from '@/shared/userStatus';
 import { UserStatusBadge } from '@/shared/UserStatusBadge';
 import { useSort } from '@/shared/table/sorting';
 import { ColumnHeader, ColumnPicker, TablePager } from '@/shared/table/TableControls';
@@ -137,7 +137,7 @@ export function UsersPage() {
     tenantId: tenantId ? Number(tenantId) : undefined,
     role: role ?? undefined,
     admin: admin == null ? undefined : admin === 'true',
-    active: status == null || status === 'all' ? undefined : status === 'active',
+    status: status ?? undefined,
     page,
     size: layout.pageSize,
     sort: `${sort.key},${sort.ascending ? 'asc' : 'desc'}`,
@@ -237,7 +237,7 @@ export function UsersPage() {
           label="Status"
           placeholder="Everyone"
           clearable
-          data={STATUS_FILTERS.filter((f) => f.value !== 'all')}
+          data={USER_STATUSES}
           value={status}
           onChange={filter(setStatus)}
           w={160}
@@ -283,7 +283,7 @@ export function UsersPage() {
                       key={user.userId}
                       className="kg-doc-row"
                       onClick={() => openWorkspace(user)}
-                      style={user.deactivatedAt ? { opacity: 0.6 } : undefined}
+                      style={isDeactivated(user) ? { opacity: 0.6 } : undefined}
                     >
                       <Table.Td>
                         <Group gap="xs" wrap="nowrap">
@@ -333,10 +333,7 @@ export function UsersPage() {
                       )}
                       {shown('status') && (
                         <Table.Td>
-                          <UserStatusBadge
-                            deactivatedAt={user.deactivatedAt}
-                            deactivatedByName={user.deactivatedByName}
-                          />
+                          <UserStatusBadge status={user.status} />
                         </Table.Td>
                       )}
                       {shown('createdAt') && (
@@ -378,7 +375,7 @@ export function UsersPage() {
                             {/* A disabled item gets no hover events, so the tooltip sits on a wrapper. */}
                             <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
                               <div>
-                                {user.deactivatedAt ? (
+                                {isDeactivated(user) ? (
                                   <Menu.Item
                                     leftSection={<IconPlayerPlay size={16} />}
                                     disabled={!!blocked}

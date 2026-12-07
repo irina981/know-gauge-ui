@@ -56,7 +56,7 @@ import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceM
 import { countUnique, parseEmails } from '@/shared/emails';
 import { formatDateTime, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
-import { STATUS_FILTERS, type StatusFilter } from '@/shared/userStatus';
+import { isDeactivated, USER_STATUSES, type UserStatus } from '@/shared/userStatus';
 import { UserStatusBadge } from '@/shared/UserStatusBadge';
 import { INVITABLE_ROLES, ROLES, roleLabel } from '@/shared/roles';
 
@@ -100,7 +100,7 @@ export function WorkspaceUsersPage() {
 
 /** Whether this is a tenant admin who is not deactivated; a deactivated admin does not count as one (KG-73). */
 function isActiveAdmin(user: TenantUserDto) {
-  return !user.deactivatedAt && !!user.roles?.includes('TENANT_ADMIN');
+  return !isDeactivated(user) && !!user.roles?.includes('TENANT_ADMIN');
 }
 
 /** Whether the user is the only active tenant admin, whom the workspace cannot lose. */
@@ -230,7 +230,7 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
   const remove = useRemoveOrganizationUser();
   const deactivate = useDeactivateOrganizationUser();
   const activate = useActivateOrganizationUser();
-  const [status, setStatus] = useState<StatusFilter>('all');
+  const [status, setStatus] = useState<UserStatus | 'ALL'>('ALL');
   const [removing, setRemoving] = useState<TenantUserDto | null>(null);
   const [changingRole, setChangingRole] = useState<TenantUserDto | null>(null);
   if (isLoading) return <PageLoader />;
@@ -240,10 +240,8 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
     remove.reset();
   };
   const removingName = removing ? displayName(removing) : '';
-  const deactivatedCount = users.filter((u) => u.deactivatedAt).length;
-  const shown = users.filter((u) =>
-    status === 'all' ? true : status === 'active' ? !u.deactivatedAt : !!u.deactivatedAt,
-  );
+  const deactivatedCount = users.filter(isDeactivated).length;
+  const shown = users.filter((u) => status === 'ALL' || u.status === status);
   const confirmDeactivation = (user: TenantUserDto) => {
     const name = displayName(user);
     confirmDelete({
@@ -271,8 +269,8 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
           <SegmentedControl
             size="xs"
             value={status}
-            onChange={(v) => setStatus(v as StatusFilter)}
-            data={STATUS_FILTERS}
+            onChange={(v) => setStatus(v as UserStatus | 'ALL')}
+            data={[{ value: 'ALL', label: 'All' }, ...USER_STATUSES]}
             aria-label="Show users by status"
           />
         </Group>
@@ -301,7 +299,7 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
                   (deactivate.isPending && deactivate.variables === user.id) ||
                   (activate.isPending && activate.variables === user.id);
                 return (
-                  <Table.Tr key={user.id} style={user.deactivatedAt ? { opacity: 0.6 } : undefined}>
+                  <Table.Tr key={user.id} style={isDeactivated(user) ? { opacity: 0.6 } : undefined}>
                     <Table.Td>
                       <Group gap="sm" wrap="nowrap">
                         <Avatar size={32} radius="xl" color="needle" name={name} />
@@ -338,10 +336,7 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
                       )}
                     </Table.Td>
                     <Table.Td>
-                      <UserStatusBadge
-                        deactivatedAt={user.deactivatedAt}
-                        deactivatedByName={user.deactivatedByName}
-                      />
+                      <UserStatusBadge status={user.status} />
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
@@ -394,7 +389,7 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
                                   </Menu.Item>
                                 </div>
                               </Tooltip>
-                              {user.deactivatedAt ? (
+                              {isDeactivated(user) ? (
                                 <Menu.Item
                                   leftSection={<IconPlayerPlay size={16} />}
                                   onClick={() => reactivate(user)}

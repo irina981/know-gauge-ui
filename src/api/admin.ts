@@ -49,8 +49,8 @@ export interface UserListParams {
   tenantId?: number;
   role?: string;
   admin?: boolean;
-  /** true keeps active users, false deactivated ones (KG-73). */
-  active?: boolean;
+  /** ACTIVE or DEACTIVATED (KG-73). */
+  status?: string;
   page?: number;
   size?: number;
   sort?: string;
@@ -67,7 +67,7 @@ export function useUserList(params: UserListParams) {
       if (params.tenantId != null) query.set('tenantId', String(params.tenantId));
       if (params.role) query.set('role', params.role);
       if (params.admin != null) query.set('admin', String(params.admin));
-      if (params.active != null) query.set('active', String(params.active));
+      if (params.status) query.set('status', params.status);
       const data = await unwrap(
         api.GET('/api/admin/users', {
           params: { query: { pageable: {} } },
