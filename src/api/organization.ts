@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { accountKeys } from './account';
 import { api, unwrap, unwrapVoid } from './client';
 import type { TenantInviteInput } from './types';
 
@@ -70,6 +71,24 @@ export function useRemoveOrganizationUser() {
     mutationFn: (userId: number) =>
       unwrapVoid(api.DELETE('/api/tenant/users/{userId}', { params: { path: { userId } } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: organizationKeys.users }),
+  });
+}
+
+/**
+ * Changes a user's workspace role (KG-75); an application admin keeps that role too. Applies at once. Refused (409)
+ * when the last admin would lose the role. A change of your own role also reloads your account.
+ */
+export function useChangeOrganizationUserRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: number; role: string }) =>
+      unwrapVoid(
+        api.PUT('/api/tenant/users/{userId}/role', { params: { path: { userId } }, body: { role } }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: organizationKeys.users });
+      void queryClient.invalidateQueries({ queryKey: accountKeys.me });
+    },
   });
 }
 

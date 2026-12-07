@@ -24,6 +24,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/tenant/users/{userId}/role': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Change a user's role in the workspace
+     * @description Replaces the user's workspace role with TENANT_ADMIN, TENANT_USER or TENANT_VIEWER (exactly one, ADR017); an application admin keeps the ADMIN role. Takes effect at once, also for tokens already issued. What the user created stays. A tenant admin may give up the role while another one is left. An invited address that has not joined gets its role by being invited again.
+     */
+    put: operations['changeTenantUserRole'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/tenant/settings': {
     parameters: {
       query?: never;
@@ -1548,6 +1568,14 @@ export interface components {
        * @example false
        */
       readOnly?: boolean;
+    };
+    /** @description A user's new role in the workspace (KG-75): exactly one workspace role per user (ADR017) */
+    TenantRoleInput: {
+      /**
+       * @description TENANT_ADMIN, TENANT_USER or TENANT_VIEWER
+       * @example TENANT_VIEWER
+       */
+      role: string;
     };
     /** @description A tenant's own setting values (the Limits dialog's Save) */
     TenantSettingsInput: {
@@ -3228,6 +3256,65 @@ export interface operations {
       };
     };
   };
+  changeTenantUserRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TenantRoleInput'];
+      };
+    };
+    responses: {
+      /** @description Role changed, or the user had it already */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a workspace role */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a TENANT_ADMIN, not an organization workspace, or another user's workspace viewed with X-KG-Tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user in this workspace */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The last TENANT_ADMIN would lose the role */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   tenantSettings: {
     parameters: {
       query?: never;
@@ -4809,7 +4896,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description A personal workspace, the last TENANT_ADMIN of the workspace, or an ADMIN, whose account is never deleted */
+      /** @description A personal workspace, the last TENANT_ADMIN of the workspace, an ADMIN, whose account is never deleted, or a user who created tests that have attempts */
       409: {
         headers: {
           [name: string]: unknown;

@@ -33,6 +33,7 @@ import { useState } from 'react';
 import { isOrganizationAdmin, useMe } from '@/api/account';
 import { useViewedWorkspace } from '@/app/viewedWorkspace';
 import {
+  useChangeOrganizationUserRole,
   useInviteToOrganization,
   useOrganizationInvitations,
   useOrganizationUsers,
@@ -78,7 +79,7 @@ export function WorkspaceUsersPage() {
         }
       />
       <Stack gap="xl">
-        <UsersSection myId={viewed ? undefined : me?.userId} canRemove={!viewed && isOrganizationAdmin(me)} />
+        <UsersSection myId={viewed ? undefined : me?.userId} canManage={!viewed && isOrganizationAdmin(me)} />
         <InvitationsSection readOnly={!!viewed} />
       </Stack>
       <Modal opened={inviting} onClose={close} title="Invite people" size="lg" centered>
@@ -100,16 +101,43 @@ function removalBlockedReason(user: TenantUserDto, users: TenantUserDto[], myId?
   return undefined;
 }
 
+/** Why the user's role cannot be changed (KG-75), as the API would refuse it; undefined when it can. */
+function roleChangeBlockedReason(user: TenantUserDto, users: TenantUserDto[]) {
+  if (user.roles?.includes('ADMIN')) return 'An application admin’s role is not changed here.';
+  const admins = users.filter((u) => u.roles?.includes('TENANT_ADMIN')).length;
+  if (user.roles?.includes('TENANT_ADMIN') && admins <= 1) {
+    return 'The last admin of this workspace keeps the admin role. Make someone else an admin first.';
+  }
+  return undefined;
+}
+
 function displayName(user: TenantUserDto) {
   return user.displayName ?? user.email ?? `User ${user.id}`;
 }
 
-function UsersSection({ myId, canRemove }: { myId?: number; canRemove: boolean }) {
+function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }) {
   const { data: users, isLoading, error } = useOrganizationUsers();
   const remove = useRemoveOrganizationUser();
+  const changeRole = useChangeOrganizationUserRole();
   const [removing, setRemoving] = useState<TenantUserDto | null>(null);
   if (isLoading) return <PageLoader />;
   if (error || !users) return <ErrorAlert error={error} title="Could not load the users" />;
+  const changeTo = (user: TenantUserDto, role: string) => {
+    if (user.id == null) return;
+    const name = user.id === myId ? 'You are' : `${displayName(user)} is`;
+    changeRole.mutate(
+      { userId: user.id, role },
+      {
+        onSuccess: () =>
+          notifications.show({
+            color: 'teal',
+            message: `${name} now ${role === 'TENANT_ADMIN' ? 'an' : 'a'} ${roleLabel(role).toLowerCase()} of this workspace`,
+          }),
+        onError: (e) =>
+          notifications.show({ color: 'red', title: 'Could not change the role', message: e.message }),
+      },
+    );
+  };
   const closeRemoval = () => {
     setRemoving(null);
     remove.reset();
@@ -126,7 +154,7 @@ function UsersSection({ myId, canRemove }: { myId?: number; canRemove: boolean }
               <Table.Th>Tests this month</Table.Th>
               <Table.Th>AI tokens this month</Table.Th>
               <Table.Th>Last seen</Table.Th>
-              {canRemove && <Table.Th />}
+              {canManage && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -178,7 +206,7 @@ function UsersSection({ myId, canRemove }: { myId?: number; canRemove: boolean }
                   <Table.Td>
                     <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : 'Never'}</Text>
                   </Table.Td>
-                  {canRemove && (
+                  {canManage && (
                     <Table.Td>
                       <Group justify="flex-end" wrap="nowrap">
                         <Menu position="bottom-end" withinPortal>
@@ -188,6 +216,34 @@ function UsersSection({ myId, canRemove }: { myId?: number; canRemove: boolean }
                             </ActionIcon>
                           </Menu.Target>
                           <Menu.Dropdown>
+                            <Menu.Label>Change role</Menu.Label>
+                            {INVITABLE_ROLES.map((role) => {
+                              const current = user.roles?.includes(role) ?? false;
+                              const roleBlocked = current ? undefined : roleChangeBlockedReason(user, users);
+                              return (
+                                <Tooltip
+                                  key={role}
+                                  label={roleBlocked}
+                                  disabled={!roleBlocked}
+                                  position="left"
+                                  multiline
+                                  w={260}
+                                >
+                                  <div>
+                                    <Menu.Item
+                                      leftSection={
+                                        current ? <IconCheck size={16} /> : <span style={{ width: 16 }} />
+                                      }
+                                      disabled={current || !!roleBlocked || changeRole.isPending}
+                                      onClick={() => changeTo(user, role)}
+                                    >
+                                      {roleLabel(role)}
+                                    </Menu.Item>
+                                  </div>
+                                </Tooltip>
+                              );
+                            })}
+                            <Menu.Divider />
                             {/* A disabled item gets no hover events, so the tooltip sits on a wrapper. */}
                             <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
                               <div>
