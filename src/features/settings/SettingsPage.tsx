@@ -326,7 +326,8 @@ function LeaveWorkspaceSection({ workspaceName }: { workspaceName?: string }) {
           starts a new account, not a member of this workspace.
         </DeletionWarning>
         <Text size="sm" c="dimmed">
-          If you are the workspace’s last admin, make someone else an admin first.
+          If you are the workspace’s last admin, make someone else an admin first. You cannot leave while a
+          test you created has attempts.
         </Text>
       </DeleteWorkspaceModal>
     </Section>

@@ -1326,6 +1326,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/tenant/users/{userId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove a user from the workspace
+     * @description Deletes the user's account, including the sign-in, as when they leave (ADR021); their tokens are refused at once. Everything they created (topics, documents, tests) stays in the workspace. Not yourself, not the last TENANT_ADMIN, not an application admin, and not a user who created tests that have attempts (hasTestsWithAttempts).
+     */
+    delete: operations['removeTenantUser'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/tenant/invitations/{invitationId}': {
     parameters: {
       query?: never;
@@ -2836,6 +2856,8 @@ export interface components {
       lastSeenAt?: string;
       /** @description What the user did and used in this workspace this month */
       usage?: components['schemas']['UserUsageDto'];
+      /** @description Whether the user created tests that have attempts; such a user cannot be removed (KG-65) */
+      hasTestsWithAttempts?: boolean;
     };
     /** @description What one user did and used in their tenant in the current calendar month (UTC) */
     UserUsageDto: {
@@ -6209,6 +6231,61 @@ export interface operations {
         content?: never;
       };
       /** @description Storage or the sign-in service failed; nothing of the workspace's rows was deleted, try again */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  removeTenantUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description User removed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a TENANT_ADMIN, not an organization workspace, or another user's workspace viewed with X-KG-Tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user in this workspace */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Yourself, the last TENANT_ADMIN, an application admin, or a user who created tests that have attempts */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The sign-in service failed; nothing was removed, try again */
       503: {
         headers: {
           [name: string]: unknown;

@@ -60,6 +60,19 @@ export function useRevokeOrganizationInvitation() {
   });
 }
 
+/**
+ * Removes a user from the workspace (KG-65): their account and sign-in are deleted, what they created stays. Refused
+ * (409) for yourself, the last admin, an application admin and a user who created tests that have attempts.
+ */
+export function useRemoveOrganizationUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) =>
+      unwrapVoid(api.DELETE('/api/tenant/users/{userId}', { params: { path: { userId } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: organizationKeys.users }),
+  });
+}
+
 /** The workspace's configuration (CONFIG settings only; its limits are an application admin's). */
 export function useOrganizationSettings() {
   return useQuery({
