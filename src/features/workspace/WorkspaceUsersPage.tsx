@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Avatar,
   Badge,
   Button,
   CopyButton,
@@ -9,16 +8,19 @@ import {
   Modal,
   Paper,
   Radio,
+  Select,
   SegmentedControl,
   Stack,
   Table,
   Text,
+  TextInput,
   Textarea,
   Title,
   Tooltip,
   UnstyledButton,
+  VisuallyHidden,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import {
   IconCheck,
@@ -27,6 +29,7 @@ import {
   IconMailForward,
   IconPlayerPause,
   IconPlayerPlay,
+  IconSearch,
   IconSend,
   IconTrash,
   IconUserCog,
@@ -56,7 +59,10 @@ import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceM
 import { countUnique, parseEmails } from '@/shared/emails';
 import { formatDateTime, formatUsd } from '@/shared/format';
 import { RoleBadges } from '@/shared/RoleBadges';
-import { isDeactivated, USER_STATUSES, type UserStatus } from '@/shared/userStatus';
+import { isDeactivated, USER_STATUSES } from '@/shared/userStatus';
+import { sortRows, usePagedRows, useSort, type SortValue } from '@/shared/table/sorting';
+import { ColumnHeader, ColumnPicker, TablePager } from '@/shared/table/TableControls';
+import { useTableLayout, type TableColumn } from '@/shared/table/useTableLayout';
 import { UserStatusBadge } from '@/shared/UserStatusBadge';
 import { INVITABLE_ROLES, ROLES, roleLabel } from '@/shared/roles';
 
@@ -225,14 +231,94 @@ function ChangeRoleModal({
   );
 }
 
+/** The columns of the users table; each sorts in the browser but the roles. */
+type ColumnKey = 'name' | 'email' | 'roles' | 'status' | 'createdAt' | 'lastSeenAt' | 'tests' | 'usage';
+
+const SORTABLE: ReadonlySet<ColumnKey> = new Set([
+  'name',
+  'email',
+  'status',
+  'createdAt',
+  'lastSeenAt',
+  'tests',
+  'usage',
+]);
+
+/** As on Admin → Users: the user's name always shows, their email under it unless the Email column is shown. */
+const COLUMNS: TableColumn<ColumnKey>[] = [
+  { key: 'name', label: 'User', width: 260, min: 140, hideable: false },
+  { key: 'email', label: 'Email', width: 240, min: 120, hiddenByDefault: true },
+  { key: 'roles', label: 'Roles', width: 200, min: 100 },
+  { key: 'status', label: 'Status', width: 130, min: 90 },
+  { key: 'createdAt', label: 'Joined', width: 170, min: 100 },
+  { key: 'lastSeenAt', label: 'Last seen', width: 170, min: 100 },
+  { key: 'tests', label: 'Tests this month', width: 150, min: 90 },
+  { key: 'usage', label: 'AI tokens this month', width: 190, min: 120 },
+];
+
+/** The last column, with the row's actions menu, keeps its width. */
+const MENU_WIDTH = 52;
+
+function tokensOf(user: TenantUserDto) {
+  return (user.usage?.llmInputTokens ?? 0) + (user.usage?.llmOutputTokens ?? 0);
+}
+
+function sortValue(user: TenantUserDto, key: ColumnKey): SortValue {
+  switch (key) {
+    case 'name':
+      return displayName(user);
+    case 'email':
+      return user.email;
+    case 'status':
+      return user.status;
+    case 'createdAt':
+      return user.createdAt;
+    case 'lastSeenAt':
+      return user.lastSeenAt;
+    case 'tests':
+      return user.usage?.tests ?? 0;
+    case 'usage':
+      return tokensOf(user);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The workspace's users as on Admin → Users: search, filters by role and status, sortable columns the user picks and
+ * resizes, and pages. Workspaces are small, so all of it happens in the browser on the full list, which the checks of
+ * the row actions need anyway (e.g. the last active admin).
+ */
 function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }) {
   const { data: users, isLoading, error } = useOrganizationUsers();
   const remove = useRemoveOrganizationUser();
   const deactivate = useDeactivateOrganizationUser();
   const activate = useActivateOrganizationUser();
-  const [status, setStatus] = useState<UserStatus | 'ALL'>('ALL');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch] = useDebouncedValue(search.trim().toLowerCase(), 200);
+  const [role, setRole] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const [removing, setRemoving] = useState<TenantUserDto | null>(null);
   const [changingRole, setChangingRole] = useState<TenantUserDto | null>(null);
+  const { sort, changeSort } = useSort<ColumnKey>({ key: 'name', ascending: true });
+  const layout = useTableLayout({
+    storageKey: 'kg.workspace.users',
+    columns: COLUMNS,
+    actionsWidth: canManage ? MENU_WIDTH : 0,
+  });
+  const { shown, truncate } = layout;
+  const all = users ?? [];
+  const filtered = all.filter(
+    (u) =>
+      (!debouncedSearch ||
+        (u.displayName ?? '').toLowerCase().includes(debouncedSearch) ||
+        (u.email ?? '').toLowerCase().includes(debouncedSearch)) &&
+      (!role || !!u.roles?.includes(role)) &&
+      (!status || u.status === status),
+  );
+  const resetKey = `${debouncedSearch}|${role}|${status}|${sort.key}|${sort.ascending}|${layout.pageSize}`;
+  const paged = usePagedRows(sortRows(filtered, sort, sortValue), layout.pageSize, resetKey);
+
   if (isLoading) return <PageLoader />;
   if (error || !users) return <ErrorAlert error={error} title="Could not load the users" />;
   const closeRemoval = () => {
@@ -240,8 +326,7 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
     remove.reset();
   };
   const removingName = removing ? displayName(removing) : '';
-  const deactivatedCount = users.filter(isDeactivated).length;
-  const shown = users.filter((u) => status === 'ALL' || u.status === status);
+  const isFiltered = !!debouncedSearch || !!role || !!status;
   const confirmDeactivation = (user: TenantUserDto) => {
     const name = displayName(user);
     confirmDelete({
@@ -263,102 +348,143 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
         }),
     });
   return (
-    <Stack gap="sm">
-      {deactivatedCount > 0 && (
-        <Group justify="flex-end">
-          <SegmentedControl
-            size="xs"
-            value={status}
-            onChange={(v) => setStatus(v as UserStatus | 'ALL')}
-            data={[{ value: 'ALL', label: 'All' }, ...USER_STATUSES]}
-            aria-label="Show users by status"
-          />
-        </Group>
-      )}
-      <Paper p={0}>
-        <Table.ScrollContainer minWidth={760}>
-          <Table verticalSpacing="sm" horizontalSpacing="md">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Name</Table.Th>
-                <Table.Th>Roles</Table.Th>
-                <Table.Th>Status</Table.Th>
-                <Table.Th>Tests this month</Table.Th>
-                <Table.Th>AI tokens this month</Table.Th>
-                <Table.Th>Last seen</Table.Th>
-                {canManage && <Table.Th />}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {shown.map((user) => {
-                const name = displayName(user);
-                const blocked = removalBlockedReason(user, users, myId);
-                const roleBlocked = roleChangeBlockedReason(user, users);
-                const deactivationBlocked = deactivationBlockedReason(user, users, myId);
-                const pending =
-                  (deactivate.isPending && deactivate.variables === user.id) ||
-                  (activate.isPending && activate.variables === user.id);
-                return (
-                  <Table.Tr key={user.id} style={isDeactivated(user) ? { opacity: 0.6 } : undefined}>
-                    <Table.Td>
-                      <Group gap="sm" wrap="nowrap">
-                        <Avatar size={32} radius="xl" color="needle" name={name} />
-                        <div style={{ minWidth: 0 }}>
-                          <Group gap={6} wrap="nowrap">
-                            <Text size="sm" fw={600} truncate="end">
-                              {name}
-                            </Text>
-                            {user.id === myId && (
-                              <Badge size="xs" variant="outline" tt="none">
-                                You
-                              </Badge>
-                            )}
-                          </Group>
-                          {user.email && user.email !== name && (
-                            <Text size="xs" c="dimmed" truncate="end">
-                              {user.email}
+    <div>
+      <Group gap="sm" mb="md" align="flex-end">
+        <TextInput
+          label="Search"
+          placeholder="Name or email"
+          leftSection={<IconSearch size={16} />}
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+          style={{ flex: '1 1 240px', maxWidth: 360 }}
+        />
+        <Select
+          label="Role"
+          placeholder="All roles"
+          clearable
+          data={Object.entries(ROLES).map(([value, { label }]) => ({ value, label }))}
+          value={role}
+          onChange={setRole}
+          w={190}
+        />
+        <Select
+          label="Status"
+          placeholder="Everyone"
+          clearable
+          data={USER_STATUSES}
+          value={status}
+          onChange={setStatus}
+          w={160}
+        />
+        <ColumnPicker layout={layout} />
+      </Group>
+
+      {filtered.length === 0 ? (
+        <EmptyState title={isFiltered ? 'No matching users' : 'No users yet'} icon={IconUsers}>
+          {isFiltered ? 'Try another search or filter.' : 'Invite people to work in this workspace.'}
+        </EmptyState>
+      ) : (
+        <Paper p="sm">
+          <Table.ScrollContainer minWidth={layout.scrollMinWidth}>
+            <Table verticalSpacing="sm" {...layout.tableProps}>
+              <Table.Thead>
+                <Table.Tr>
+                  {layout.visibleColumns.map((c) => (
+                    <ColumnHeader
+                      key={c.key}
+                      column={c}
+                      layout={layout}
+                      sort={sort}
+                      onSort={SORTABLE.has(c.key) ? changeSort : undefined}
+                    />
+                  ))}
+                  {canManage && (
+                    <Table.Th style={{ width: MENU_WIDTH }}>
+                      <VisuallyHidden>Actions</VisuallyHidden>
+                    </Table.Th>
+                  )}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {paged.rows.map((user) => {
+                  const name = displayName(user);
+                  const blocked = removalBlockedReason(user, users, myId);
+                  const roleBlocked = roleChangeBlockedReason(user, users);
+                  const deactivationBlocked = deactivationBlockedReason(user, users, myId);
+                  const pending =
+                    (deactivate.isPending && deactivate.variables === user.id) ||
+                    (activate.isPending && activate.variables === user.id);
+                  return (
+                    <Table.Tr key={user.id} style={isDeactivated(user) ? { opacity: 0.6 } : undefined}>
+                      <Table.Td>
+                        <Group gap="xs" wrap="nowrap">
+                          <Text size="sm" fw={500} truncate={truncate} title={name}>
+                            {name}
+                          </Text>
+                          {user.id === myId && (
+                            <Badge variant="light" size="sm" style={truncate ? { flexShrink: 0 } : undefined}>
+                              You
+                            </Badge>
+                          )}
+                        </Group>
+                        {!shown('email') && user.displayName && user.email && (
+                          <Text size="xs" c="dimmed" truncate={truncate} title={user.email}>
+                            {user.email}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      {shown('email') && (
+                        <Table.Td>
+                          <Text size="sm" truncate={truncate} title={user.email}>
+                            {user.email ?? '—'}
+                          </Text>
+                        </Table.Td>
+                      )}
+                      {shown('roles') && (
+                        <Table.Td>
+                          {canManage && !roleBlocked ? (
+                            <UnstyledButton
+                              onClick={() => setChangingRole(user)}
+                              aria-label={`Change the role of ${name}`}
+                              style={{ cursor: 'pointer' }}
+                            >
+                              <RoleBadges roles={user.roles} />
+                            </UnstyledButton>
+                          ) : (
+                            <RoleBadges roles={user.roles} />
+                          )}
+                        </Table.Td>
+                      )}
+                      {shown('status') && (
+                        <Table.Td>
+                          <UserStatusBadge status={user.status} />
+                        </Table.Td>
+                      )}
+                      {shown('createdAt') && (
+                        <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                          <Text size="sm">{formatDateTime(user.createdAt)}</Text>
+                        </Table.Td>
+                      )}
+                      {shown('lastSeenAt') && (
+                        <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                          <Text size="sm" c={user.lastSeenAt ? undefined : 'dimmed'}>
+                            {user.lastSeenAt ? formatDateTime(user.lastSeenAt) : 'Never'}
+                          </Text>
+                        </Table.Td>
+                      )}
+                      {shown('tests') && <Table.Td>{numberFormat.format(user.usage?.tests ?? 0)}</Table.Td>}
+                      {shown('usage') && (
+                        <Table.Td>
+                          <Text size="sm">{numberFormat.format(tokensOf(user))}</Text>
+                          {!!user.usage?.llmCostUsd && (
+                            <Text size="xs" c="dimmed">
+                              {formatUsd(user.usage.llmCostUsd)}
                             </Text>
                           )}
-                        </div>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      {canManage && !roleBlocked ? (
-                        <UnstyledButton
-                          onClick={() => setChangingRole(user)}
-                          aria-label={`Change the role of ${name}`}
-                          style={{ cursor: 'pointer' }}
-                        >
-                          <RoleBadges roles={user.roles} />
-                        </UnstyledButton>
-                      ) : (
-                        <RoleBadges roles={user.roles} />
+                        </Table.Td>
                       )}
-                    </Table.Td>
-                    <Table.Td>
-                      <UserStatusBadge status={user.status} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm">{numberFormat.format(user.usage?.tests ?? 0)}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm">
-                        {numberFormat.format(
-                          (user.usage?.llmInputTokens ?? 0) + (user.usage?.llmOutputTokens ?? 0),
-                        )}
-                      </Text>
-                      {!!user.usage?.llmCostUsd && (
-                        <Text size="xs" c="dimmed">
-                          {formatUsd(user.usage.llmCostUsd)}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm">{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : 'Never'}</Text>
-                    </Table.Td>
-                    {canManage && (
-                      <Table.Td>
-                        <Group justify="flex-end" wrap="nowrap">
+                      {canManage && (
+                        <Table.Td>
                           <Menu position="bottom-end" withinPortal>
                             <Menu.Target>
                               <ActionIcon
@@ -429,54 +555,61 @@ function UsersSection({ myId, canManage }: { myId?: number; canManage: boolean }
                               </Tooltip>
                             </Menu.Dropdown>
                           </Menu>
-                        </Group>
-                      </Table.Td>
-                    )}
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-        <ChangeRoleModal
-          // A new one per user, so it starts at that user's role.
-          key={`role-${changingRole?.id ?? 'none'}`}
-          user={changingRole}
-          isMe={changingRole != null && changingRole.id === myId}
-          onClose={() => setChangingRole(null)}
-        />
-        <DeleteWorkspaceModal
-          // A new one per user, so nothing typed for the last one stays.
-          key={removing?.id ?? 'none'}
-          opened={removing != null}
-          onClose={closeRemoval}
-          title={`Remove ${removingName}?`}
-          workspaceName={removing?.email ?? removingName}
-          confirmLabel="Remove user"
-          confirmIcon={<IconUserMinus size={16} />}
-          errorTitle="Could not remove the user"
-          onConfirm={() =>
-            removing?.id != null &&
-            remove.mutate(removing.id, {
-              onSuccess: () => {
-                notifications.show({
-                  color: 'teal',
-                  message: `${removingName} was removed from the workspace`,
-                });
-                closeRemoval();
-              },
-            })
-          }
-          pending={remove.isPending}
-          error={remove.error}
-        >
-          <DeletionWarning>
-            The account of {removingName} is deleted: they can no longer sign in to KnowGauge. The topics,
-            documents and tests they created stay in this workspace.
-          </DeletionWarning>
-        </DeleteWorkspaceModal>
-      </Paper>
-    </Stack>
+                        </Table.Td>
+                      )}
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+          <TablePager
+            layout={layout}
+            page={paged.page}
+            pageCount={paged.pageCount}
+            onPage={paged.setPage}
+            summary={`${filtered.length} ${filtered.length === 1 ? 'user' : 'users'}`}
+          />
+        </Paper>
+      )}
+      <ChangeRoleModal
+        // A new one per user, so it starts at that user's role.
+        key={`role-${changingRole?.id ?? 'none'}`}
+        user={changingRole}
+        isMe={changingRole != null && changingRole.id === myId}
+        onClose={() => setChangingRole(null)}
+      />
+      <DeleteWorkspaceModal
+        // A new one per user, so nothing typed for the last one stays.
+        key={removing?.id ?? 'none'}
+        opened={removing != null}
+        onClose={closeRemoval}
+        title={`Remove ${removingName}?`}
+        workspaceName={removing?.email ?? removingName}
+        confirmLabel="Remove user"
+        confirmIcon={<IconUserMinus size={16} />}
+        errorTitle="Could not remove the user"
+        onConfirm={() =>
+          removing?.id != null &&
+          remove.mutate(removing.id, {
+            onSuccess: () => {
+              notifications.show({
+                color: 'teal',
+                message: `${removingName} was removed from the workspace`,
+              });
+              closeRemoval();
+            },
+          })
+        }
+        pending={remove.isPending}
+        error={remove.error}
+      >
+        <DeletionWarning>
+          The account of {removingName} is deleted: they can no longer sign in to KnowGauge. The topics,
+          documents and tests they created stay in this workspace.
+        </DeletionWarning>
+      </DeleteWorkspaceModal>
+    </div>
   );
 }
 
