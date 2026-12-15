@@ -25,7 +25,6 @@ import {
   IconChevronRight,
   IconClipboardCheck,
   IconLogout,
-  IconShieldCheck,
   IconSparkles,
   IconUsers,
 } from '@tabler/icons-react';
@@ -371,32 +370,7 @@ export function Layout() {
             </Collapse>
           </Stack>
 
-          <Box mt="auto" className="kg-sidebar-card">
-            <Group gap="xs" mb={6} wrap="nowrap">
-              <IconShieldCheck size={18} color="var(--mantine-color-needle-4)" />
-              <Text size="sm" fw={600} c="white">
-                Grounded in your documents
-              </Text>
-            </Group>
-            <Text size="xs" c="rgba(219,225,255,0.7)" lh={1.5}>
-              Questions are written only from your ingested documents, and every wrong answer is independently
-              verified.
-            </Text>
-            <Anchor
-              component={Link}
-              to="/about"
-              size="xs"
-              c="needle.3"
-              fw={600}
-              mt={6}
-              display="block"
-              onClick={close}
-            >
-              How KnowGauge works →
-            </Anchor>
-          </Box>
-
-          <Stack gap={10}>
+          <Stack gap="md" mt="auto">
             <UserBox onNavigate={close} active={pathname.startsWith('/settings')} />
             {/* About, the legal pages (on knowgauge.com) and feedback, under the user. The theme is chosen in Settings →
                 Appearance (and with the switch in the top bar on phones). */}

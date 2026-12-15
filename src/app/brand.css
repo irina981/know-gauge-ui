@@ -95,13 +95,6 @@ body {
   border-bottom: 1px solid rgba(219, 225, 255, 0.12);
 }
 
-.kg-sidebar-card {
-  border-radius: var(--mantine-radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  padding: var(--mantine-spacing-sm);
-}
-
 /* Mobile top bar (the sidebar is hidden behind the burger there). */
 .kg-topbar {
   background: #0f1533;
@@ -117,10 +110,6 @@ body {
 [data-mantine-color-scheme='dark'] .kg-topbar {
   background: #16181d;
   border-color: rgba(255, 255, 255, 0.07);
-}
-
-[data-mantine-color-scheme='dark'] .kg-sidebar-card {
-  background: rgba(255, 255, 255, 0.03);
 }
 
 [data-mantine-color-scheme='dark'] .kg-nav-link[data-active] {
