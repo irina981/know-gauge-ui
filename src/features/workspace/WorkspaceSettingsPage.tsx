@@ -17,9 +17,6 @@ import { useViewedWorkspace } from '@/app/viewedWorkspace';
 import { ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { DeleteWorkspaceModal, DeletionWarning } from '@/shared/DeleteWorkspaceModal';
 
-/** Both panels share a width wide enough for the settings' two columns. */
-const PANEL_WIDTH = 1040;
-
 /**
  * The configuration of an organization workspace, for its tenant admins (ADR016): the models and the defaults of
  * new tests, which win over the System settings for everyone in it. Its limits are not here: an application admin
@@ -85,7 +82,7 @@ function ConfigurationForm({ settings, readOnly }: { settings: TenantSettingDto[
     });
 
   return (
-    <Paper p="lg" maw={PANEL_WIDTH}>
+    <Paper p="lg">
       <Stack gap="lg">
         {/* Read-only, every field is gray; each field's hint says whether it is the workspace's own value. */}
         {!readOnly && (
@@ -176,7 +173,7 @@ function DeleteWorkspaceSection({
   const others = memberCount != null ? memberCount - 1 : undefined;
 
   return (
-    <Paper p="lg" maw={PANEL_WIDTH} className="kg-settings-danger">
+    <Paper p="lg" className="kg-settings-danger">
       <Title order={3} fz="lg" mb={4}>
         Delete workspace
       </Title>

@@ -73,7 +73,7 @@ export function SettingsPage() {
   if (!active) return <Navigate to="/settings/profile" replace />;
 
   return (
-    <Box maw={1100}>
+    <>
       <PageHeader
         eyebrow="Account"
         title="Settings"
@@ -111,7 +111,7 @@ export function SettingsPage() {
           </Tabs.Panel>
         )}
       </Tabs>
-    </Box>
+    </>
   );
 }
 

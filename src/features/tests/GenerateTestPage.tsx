@@ -244,7 +244,7 @@ export function GenerateTestPage() {
         description="Choose the source material and the test settings. Only ingested documents are used."
         icon={IconSparkles}
       />
-      <Stack maw={860} pos="relative" gap="lg">
+      <Stack pos="relative" gap="lg">
         <Paper p="lg" pos="relative">
           {generate.isPending && (
             <Overlay blur={4} backgroundOpacity={0.35} radius="lg" center zIndex={5}>
