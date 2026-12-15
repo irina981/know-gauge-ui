@@ -234,6 +234,39 @@ body {
   box-shadow: var(--mantine-shadow-md);
 }
 
+/* ---------- Dividers between panes (PaneResizer) ---------- */
+
+.kg-pane-resizer {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+/* Nothing at rest, as for table columns; a line on hover, focus and while dragging. */
+.kg-pane-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 120ms;
+}
+
+.kg-pane-resizer:hover::before,
+.kg-pane-resizer:focus-visible::before,
+.kg-pane-resizer[data-dragging]::before {
+  background: var(--mantine-primary-color-filled);
+}
+
+body:has(.kg-pane-resizer[data-dragging]) {
+  cursor: col-resize;
+  user-select: none;
+}
+
 /* ---------- Library page layout ---------- */
 
 /*
@@ -254,6 +287,21 @@ body {
   display: flex;
   flex-direction: column;
   max-height: 60vh;
+}
+
+/* My / shared library: in a narrow tree only the first label, an organization's name, is cut off ("…"). */
+.kg-library-switch .mantine-SegmentedControl-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kg-library-switch .mantine-SegmentedControl-control:last-of-type {
+  flex-shrink: 0;
+}
+
+/* Only beside the tree (desktop), not between the stacked panels. */
+.kg-library-resizer {
+  display: none;
 }
 
 .kg-topic-scroll {
@@ -293,7 +341,13 @@ body {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    /* The divider takes the place of the gap. The tree never takes more than half of a small window. */
+    grid-template-columns: min(var(--kg-tree-width, 360px), 50%) var(--mantine-spacing-lg) minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .kg-library > .kg-library-resizer {
+    display: block;
   }
 
   .kg-library-tree {

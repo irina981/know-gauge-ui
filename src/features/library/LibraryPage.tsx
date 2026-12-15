@@ -29,7 +29,7 @@ import {
   IconBuildingCommunity,
   IconUser,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   subtreeCount,
@@ -48,10 +48,15 @@ import { TopicFormModal, type TopicFormTarget } from '@/features/topics/TopicFor
 import { TopicTree } from '@/features/topics/TopicTree';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { confirmDelete } from '@/shared/confirm';
+import { PaneResizer } from '@/shared/PaneResizer';
+import { usePaneWidth } from '@/shared/usePaneWidth';
 
 type LibraryView = 'mine' | 'shared';
 
 const LIBRARY_VIEW_KEY = 'kg-library-view';
+
+/** The topic tree's width on desktop, where it sits beside the documents (brand.css). */
+const TREE_WIDTH = { initial: 360, min: 280, max: 720 };
 
 function loadLibraryView(): LibraryView {
   try {
@@ -86,6 +91,8 @@ export function LibraryPage() {
 
   const [formTarget, setFormTarget] = useState<TopicFormTarget | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const treePane = usePaneWidth('kg-library-tree-width', TREE_WIDTH);
 
   const select = (id: number) => navigate(wp(`/library/topics/${id}`));
   const selected = selectedId != null ? tree?.byId.get(selectedId) : undefined;
@@ -174,12 +181,13 @@ export function LibraryPage() {
         }
       />
 
-      <div className="kg-library">
-        <Paper p="sm" className="kg-library-tree">
+      <div className="kg-library" style={{ '--kg-tree-width': `${treePane.width}px` } as CSSProperties}>
+        <Paper ref={treeRef} p="sm" className="kg-library-tree">
           {isLoading && <PageLoader />}
           {error && <ErrorAlert error={error} title="Could not load topics" />}
           {tree && hasShared && (
             <SegmentedControl
+              className="kg-library-switch"
               fullWidth
               size="sm"
               value={library}
@@ -189,12 +197,16 @@ export function LibraryPage() {
                   value: 'mine',
                   label: (
                     <Center style={{ gap: 6 }}>
-                      {organization ? <IconBuildingCommunity size={15} /> : <IconUser size={15} />}
+                      {organization ? (
+                        <IconBuildingCommunity size={15} style={{ flexShrink: 0 }} />
+                      ) : (
+                        <IconUser size={15} style={{ flexShrink: 0 }} />
+                      )}
                       <Text
                         span
                         inherit
                         truncate
-                        maw={160}
+                        miw={0}
                         title={organization ? `${organization} library` : undefined}
                       >
                         {organization ? `${organization} library` : 'My library'}
@@ -279,6 +291,13 @@ export function LibraryPage() {
             </ScrollArea>
           )}
         </Paper>
+
+        <PaneResizer
+          label="the topic tree"
+          state={treePane}
+          paneRef={treeRef}
+          className="kg-library-resizer"
+        />
 
         <div className="kg-library-detail">
           {!selected ? (
