@@ -77,11 +77,10 @@ export function WorkspaceUsersPage() {
   const { data: me } = useMe();
   const viewed = useViewedWorkspace();
   const [inviting, { open, close }] = useDisclosure(false);
-  const workspaceName = viewed ? viewed.name : me?.tenantName;
   return (
     <>
       <PageHeader
-        eyebrow={`${workspaceName ? `${workspaceName} workspace` : 'Workspace'}${viewed ? ' · read-only' : ''}`}
+        eyebrow={viewed ? 'Administration · read-only' : 'Administration'}
         title="Users"
         description="The people who work in this workspace, their roles, and the invitations to it."
         icon={IconUsers}

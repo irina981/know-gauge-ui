@@ -36,7 +36,7 @@ export function WorkspaceSettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={`${workspaceName ? `${workspaceName} workspace` : 'Workspace'}${viewed ? ' · read-only' : ''}`}
+        eyebrow={viewed ? 'Administration · read-only' : 'Administration'}
         title="Workspace settings"
         description="Used for new tests of everyone in this workspace when the request does not choose them."
         icon={IconAdjustments}
