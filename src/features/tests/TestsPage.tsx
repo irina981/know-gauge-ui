@@ -5,30 +5,20 @@ import {
   Group,
   Paper,
   Select,
-  SimpleGrid,
   Table,
   Text,
   TextInput,
   Tooltip,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import {
-  IconAlertTriangle,
-  IconChecklist,
-  IconListCheck,
-  IconShare,
-  IconSend,
-  IconSparkles,
-  IconSearch,
-  IconTrash,
-} from '@tabler/icons-react';
+import { IconChecklist, IconShare, IconSparkles, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isGenerating, useDeleteTest, useTests } from '@/api/tests';
 import { useMe, usePermissions } from '@/api/account';
 import { useViewedWorkspace, useWorkspacePath } from '@/app/viewedWorkspace';
 import { topicPathLabel, useTopicTree } from '@/api/topics';
-import { EmptyState, ErrorAlert, PageHeader, PageLoader, StatTile, StatusBadge } from '@/shared/components';
+import { EmptyState, ErrorAlert, PageHeader, PageLoader, StatusBadge } from '@/shared/components';
 import { confirmDelete } from '@/shared/confirm';
 import { humanize, TEST_STATUSES, testStatus } from '@/shared/enums';
 import { formatDateTime, formatDuration } from '@/shared/format';
@@ -87,6 +77,9 @@ const sortValue = (t: TestDto, key: ColumnKey): SortValue => {
   }
 };
 
+/** "1 test", "5 tests". */
+const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 /**
  * All tests, newest first until sorted by a column, filterable by status (in the URL, ?status=...) and paged in the
  * browser. The columns shown, their widths and the rows per page are kept per browser.
@@ -103,9 +96,10 @@ export function TestsPage() {
   const navigate = useNavigate();
   const wp = useWorkspacePath();
 
-  // All tests (not filtered), for the numbers at the top.
+  // All tests (not filtered), for the counts beside the filters.
   const { data: allTests } = useTests();
   const count = (s: string) => allTests?.filter((t) => t.status === s).length ?? 0;
+  const needReview = count('REQUIRES_REVIEW');
   const questionTotal =
     allTests?.filter((t) => t.status !== 'FAILED').reduce((sum, t) => sum + (t.questionCount ?? 0), 0) ?? 0;
 
@@ -161,28 +155,6 @@ export function TestsPage() {
         }
       />
 
-      <SimpleGrid cols={{ base: 2, md: 4 }} mb="xl">
-        <StatTile label="Tests" value={allTests?.length ?? '–'} icon={IconChecklist} />
-        <StatTile
-          label="Questions"
-          value={allTests ? questionTotal : '–'}
-          icon={IconListCheck}
-          color="violet"
-        />
-        <StatTile
-          label="Need review"
-          value={allTests ? count('REQUIRES_REVIEW') : '–'}
-          icon={IconAlertTriangle}
-          color="orange"
-        />
-        <StatTile
-          label="Published"
-          value={allTests ? count('PUBLISHED') : '–'}
-          icon={IconSend}
-          color="needle"
-        />
-      </SimpleGrid>
-
       <Group gap="sm" mb="md" align="flex-end">
         <TextInput
           label="Search"
@@ -202,6 +174,16 @@ export function TestsPage() {
           w={200}
         />
         <ColumnPicker layout={layout} />
+        {/* Counts of all tests, whatever the filter. */}
+        {allTests && (
+          <Text size="sm" c="dimmed" ml="auto" lh="36px">
+            {counted(allTests.length, 'test')} · {counted(questionTotal, 'question')} ·{' '}
+            <Text span inherit c={needReview > 0 ? 'orange' : undefined}>
+              {needReview} to review
+            </Text>{' '}
+            · {count('PUBLISHED')} published
+          </Text>
+        )}
       </Group>
 
       <Paper>

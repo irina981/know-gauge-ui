@@ -5,7 +5,6 @@ import {
   Center,
   Group,
   Loader,
-  Paper,
   Stack,
   Text,
   ThemeIcon,
@@ -158,37 +157,6 @@ export function PageHeader({
       </Group>
       {actions && <Group gap="xs">{actions}</Group>}
     </Group>
-  );
-}
-
-/** A number with a label, e.g. "12 · Tests". */
-export function StatTile({
-  label,
-  value,
-  icon: Icon,
-  color = 'brand',
-}: {
-  label: string;
-  value: ReactNode;
-  icon: IconComponent;
-  color?: string;
-}) {
-  return (
-    <Paper p="md" miw={0}>
-      <Group gap="md" wrap="nowrap">
-        <ThemeIcon variant="light" color={color} size={42} radius="md" visibleFrom="sm">
-          <Icon size={22} stroke={1.7} />
-        </ThemeIcon>
-        <div style={{ minWidth: 0 }}>
-          <Text fz={24} fw={800} lh={1.1} ff="heading">
-            {value}
-          </Text>
-          <Text size="xs" c="dimmed" fw={600} tt="uppercase" style={{ letterSpacing: '0.06em' }}>
-            {label}
-          </Text>
-        </div>
-      </Group>
-    </Paper>
   );
 }
 
