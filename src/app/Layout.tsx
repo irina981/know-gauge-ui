@@ -24,7 +24,6 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconClipboardCheck,
-  IconInfoCircle,
   IconLogout,
   IconShieldCheck,
   IconSparkles,
@@ -79,7 +78,6 @@ const NAV: {
     isActive: (p: string) => p.startsWith('/workspace/settings'),
     organizationAdminOnly: true,
   },
-  { to: '/about', label: 'About', icon: IconInfoCircle, isActive: (p: string) => p === '/about' },
 ];
 
 /**
@@ -231,7 +229,7 @@ function rememberWorkspaceOpened(userId: number | undefined, opened: boolean) {
   }
 }
 
-/** Small links at the bottom of the sidebar. */
+/** Small links at the bottom of the sidebar, after About (a page of the app). */
 const SIDEBAR_LINKS = [
   { label: 'Privacy', href: PRIVACY_URL },
   { label: 'Terms', href: TERMS_URL },
@@ -400,16 +398,25 @@ export function Layout() {
 
           <Stack gap={10}>
             <UserBox onNavigate={close} active={pathname.startsWith('/settings')} />
-            {/* Legal pages (on knowgauge.com) and feedback, under the user. The theme is chosen in Settings →
+            {/* About, the legal pages (on knowgauge.com) and feedback, under the user. The theme is chosen in Settings →
                 Appearance (and with the switch in the top bar on phones). */}
             <Group gap={6} wrap="nowrap" px={10}>
-              {SIDEBAR_LINKS.map(({ label, href }, i) => (
+              <Anchor
+                component={Link}
+                to="/about"
+                size="xs"
+                c={pathname === '/about' ? 'white' : 'rgba(219,225,255,0.6)'}
+                aria-current={pathname === '/about' ? 'page' : undefined}
+                className="kg-sidebar-footer-link"
+                onClick={close}
+              >
+                About
+              </Anchor>
+              {SIDEBAR_LINKS.map(({ label, href }) => (
                 <Group key={label} gap={6} wrap="nowrap">
-                  {i > 0 && (
-                    <Text size="xs" c="rgba(219,225,255,0.35)" aria-hidden>
-                      ·
-                    </Text>
-                  )}
+                  <Text size="xs" c="rgba(219,225,255,0.35)" aria-hidden>
+                    ·
+                  </Text>
                   <Anchor href={href} size="xs" c="rgba(219,225,255,0.6)" className="kg-sidebar-footer-link">
                     {label}
                   </Anchor>
