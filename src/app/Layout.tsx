@@ -157,7 +157,7 @@ function UserBox({ onNavigate, active }: { onNavigate: () => void; active: boole
   );
 }
 
-/** Small uppercase heading of a group of sidebar links; a long one is cut off with "…" (full text on hover). */
+/** Small uppercase heading of a group of sidebar links; a long one wraps to a second line (full text on hover). */
 function NavHeading({ children }: { children: string }) {
   return (
     <Text
@@ -166,9 +166,10 @@ function NavHeading({ children }: { children: string }) {
       c="rgba(219,225,255,0.45)"
       tt="uppercase"
       px="xs"
-      truncate
+      lh={1.4}
+      lineClamp={2}
       title={children}
-      style={{ letterSpacing: '0.1em' }}
+      style={{ letterSpacing: '0.1em', overflowWrap: 'anywhere' }}
     >
       {children}
     </Text>
