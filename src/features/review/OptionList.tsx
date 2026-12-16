@@ -14,14 +14,14 @@ export function OptionList({
   sources?: QuestionSourceDto[];
 }) {
   return (
-    <Stack gap={6}>
+    <Stack gap={10}>
       {OPTION_LETTERS.filter((l) => options?.[l]).map((letter) => {
         const option = options![letter];
         return (
           <Paper
             key={letter}
-            px="sm"
-            py={8}
+            px="md"
+            py={12}
             radius="sm"
             style={{
               borderColor: option.flagged
@@ -54,7 +54,7 @@ export function OptionList({
             {option.flagged && (
               <Group gap="xs" wrap="nowrap" align="flex-start" mt={16} ml={40}>
                 <VerifierBadge />
-                <Stack gap={4} style={{ flex: 1 }}>
+                <Stack gap={8} style={{ flex: 1 }}>
                   <FlagReason reason={option.flagReason} sources={sources} />
                   {option.suggestedText && (
                     <Text size="xs">

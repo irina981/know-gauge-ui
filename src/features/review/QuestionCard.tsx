@@ -121,7 +121,7 @@ export function QuestionCard({
         </Group>
       </Group>
 
-      <Stack gap="sm">
+      <Stack gap="md">
         <Text style={{ whiteSpace: 'pre-wrap' }}>{question.questionText}</Text>
         <OptionList options={question.options} sources={question.sources} />
         <QuestionExplanation
