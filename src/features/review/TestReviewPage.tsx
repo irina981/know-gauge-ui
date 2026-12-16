@@ -37,7 +37,7 @@ import {
   useUnpublishTest,
 } from '@/api/review';
 import { isGenerating, testKeys, useTest } from '@/api/tests';
-import { topicPathLabel, useTopicTree } from '@/api/topics';
+import { useSourceLabel } from '@/features/tests/useSourceLabel';
 import type { TestQuestionDto } from '@/api/types';
 import { EmptyState, ErrorAlert, PageLoader, StatusBadge } from '@/shared/components';
 import {
@@ -97,7 +97,7 @@ export function TestReviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: test, isLoading, error } = useTest(testId);
   const { data: questions, isLoading: questionsLoading } = useTestQuestions(testId);
-  const { data: tree } = useTopicTree();
+  const sourceLabel = useSourceLabel();
 
   const acceptFix = useAcceptFix(testId);
   const dismissFlags = useDismissFlags(testId);
@@ -192,10 +192,6 @@ export function TestReviewPage() {
     setConfirm(null);
   };
 
-  const source = test.topicIds?.length
-    ? test.topicIds.map((id) => topicPathLabel(tree, id)).join(', ')
-    : `Documents ${test.documentIds?.join(', ')}`;
-
   return (
     <Stack gap="lg">
       <Anchor component={Link} to={wp('/tests')} size="sm" c="dimmed">
@@ -228,7 +224,7 @@ export function TestReviewPage() {
             </Group>
             <Text c="dimmed" size="sm" mt={4}>
               {test.name ? `Test #${test.id} · ` : ''}
-              {source}
+              {sourceLabel(test)}
             </Text>
             {test.description && (
               <Text size="sm" mt="xs" maw={760} style={{ whiteSpace: 'pre-wrap' }}>

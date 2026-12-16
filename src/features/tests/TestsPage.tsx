@@ -17,7 +17,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isGenerating, useDeleteTest, useTests } from '@/api/tests';
 import { useMe, usePermissions } from '@/api/account';
 import { useViewedWorkspace, useWorkspacePath } from '@/app/viewedWorkspace';
-import { topicPathLabel, useTopicTree } from '@/api/topics';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader, StatusBadge } from '@/shared/components';
 import { confirmDelete } from '@/shared/confirm';
 import { humanize, TEST_STATUSES, testStatus } from '@/shared/enums';
@@ -27,6 +26,7 @@ import { ColumnHeader, ColumnPicker, TablePager } from '@/shared/table/TableCont
 import { useTableLayout, type TableColumn } from '@/shared/table/useTableLayout';
 import { useNow } from '@/shared/useNow';
 import type { TestDto } from '@/api/types';
+import { useSourceLabel } from './useSourceLabel';
 
 type ColumnKey = 'id' | 'name' | 'status' | 'questions' | 'settings' | 'createdBy' | 'generated';
 
@@ -88,7 +88,6 @@ export function TestsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get('status') ?? undefined;
   const { data: tests, isLoading, error } = useTests(status);
-  const { data: tree } = useTopicTree();
   const remove = useDeleteTest();
   // An admin viewing another workspace only looks (ADR013).
   const viewed = useViewedWorkspace();
@@ -114,11 +113,8 @@ export function TestsPage() {
   const { sort, changeSort } = useSort<ColumnKey>({ key: 'id', ascending: false });
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim().toLowerCase(), 200);
-  const sourceLabel = (t: TestDto) =>
-    t.topicIds?.length
-      ? t.topicIds.map((id) => topicPathLabel(tree, id)).join(', ')
-      : `${t.documentIds?.length ?? 0} document(s)`;
-  // The search matches the name, the number or the topics a test was generated from.
+  const sourceLabel = useSourceLabel();
+  // The search matches the name, the number or the topics and documents a test was generated from.
   const matches = (t: TestDto) =>
     !debouncedSearch ||
     [t.name, `#${t.id}`, String(t.id), sourceLabel(t), organization ? creatorLabel(t) : undefined].some(
@@ -158,7 +154,7 @@ export function TestsPage() {
       <Group gap="sm" mb="md" align="flex-end">
         <TextInput
           label="Search"
-          placeholder={organization ? 'Name, number, topic or creator' : 'Name, number or topic'}
+          placeholder={organization ? 'Name, number, topic or creator' : 'Name, number, topic or document'}
           leftSection={<IconSearch size={16} />}
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
