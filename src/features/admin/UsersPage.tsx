@@ -104,10 +104,10 @@ function deactivationBlockedReason(user: UserSummaryDto, myId?: number) {
 
 /**
  * Why this user's application admin role cannot be changed (KG-72), as the API would refuse it; undefined when it can.
- * Only the API knows the default admins, whose role it never revokes; its refusal is then shown.
  */
 function adminChangeBlockedReason(user: UserSummaryDto, myId?: number) {
   if (user.roles?.includes('ADMIN')) {
+    if (user.defaultAdmin) return 'This is the default application admin, who always keeps the admin role.';
     return user.userId === myId ? 'You cannot revoke your own admin role.' : undefined;
   }
   if (user.tenantType !== 'PERSONAL') {

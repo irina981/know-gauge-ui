@@ -3266,6 +3266,8 @@ export interface components {
        * @enum {string}
        */
       status?: 'ACTIVE' | 'DEACTIVATED';
+      /** @description An application admin listed in kg.account.admin-emails; their admin role cannot be revoked (KG-72) */
+      defaultAdmin?: boolean;
     };
     PagedModelTenantSummaryDto: {
       content?: components['schemas']['TenantSummaryDto'][];
