@@ -23,8 +23,8 @@ function pagesOf(sources: QuestionSourceDto[]): string | undefined {
 }
 
 /**
- * Document and pages of passages of one document, as a link to the first of the pages in the PDF. With a `quote` the
- * quote is the link, and document and pages show on hover.
+ * Document and pages of passages of one document, as a link to the first of the pages in the PDF. With a `quote` (or
+ * another text taken from them) that text is the link, and document and pages show on hover.
  */
 function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: string }) {
   const { documentId, documentTitle } = sources[0];
@@ -61,35 +61,56 @@ function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: 
   );
 }
 
-/** The documents and pages a question was written from. */
-export function QuestionSources({
+/**
+ * A question's explanation, linked to the document it was written from, like a verifier's quote. Several documents
+ * don't fit one link, and without an explanation there is none: they are listed in a line instead.
+ */
+export function QuestionExplanation({
+  explanation,
   sources,
   sourceChunkIds,
+  size = 'sm',
 }: {
+  explanation?: string;
   sources?: QuestionSourceDto[];
   sourceChunkIds?: number[];
+  size?: 'xs' | 'sm';
 }) {
-  // The others are only named in a verifier's reason.
-  const cited = (sources ?? []).filter((s) => sourceChunkIds?.includes(s.chunkId!));
-  if (!cited.length) return null;
-  // Each document once. Deleted ones are not told apart.
+  // Each document once; deleted ones are not told apart. The other sources are only named in a verifier's reason.
   const documents = new Map<number | undefined, QuestionSourceDto[]>();
-  for (const source of cited) {
+  for (const source of sources ?? []) {
+    if (!sourceChunkIds?.includes(source.chunkId!)) continue;
     const key = source.documentId ?? undefined;
     documents.set(key, [...(documents.get(key) ?? []), source]);
   }
+  const passages = [...documents.values()];
+  const linked = explanation && passages.length === 1;
   return (
-    <Text size="sm" c="dimmed">
-      <Text span fw={500} size="sm">
-        {documents.size > 1 ? 'Sources' : 'Source'}:{' '}
-      </Text>
-      {[...documents].map(([documentId, passages], i) => (
-        <Fragment key={documentId ?? 'deleted'}>
-          {i > 0 && ' · '}
-          <SourceLink sources={passages} />
-        </Fragment>
-      ))}
-    </Text>
+    <>
+      {explanation && (
+        <Text size={size} c="dimmed">
+          <Text span inherit fw={500}>
+            Explanation:{' '}
+          </Text>
+          <Text span inherit fs="italic">
+            {linked ? <SourceLink sources={passages[0]} quote={explanation} /> : explanation}
+          </Text>
+        </Text>
+      )}
+      {!linked && passages.length > 0 && (
+        <Text size={size} c="dimmed">
+          <Text span inherit fw={500}>
+            {passages.length > 1 ? 'Sources' : 'Source'}:{' '}
+          </Text>
+          {passages.map((ofDocument, i) => (
+            <Fragment key={ofDocument[0].chunkId}>
+              {i > 0 && ' · '}
+              <SourceLink sources={ofDocument} />
+            </Fragment>
+          ))}
+        </Text>
+      )}
+    </>
   );
 }
 

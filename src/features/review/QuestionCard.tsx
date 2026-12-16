@@ -4,7 +4,7 @@ import type { TestQuestionDto } from '@/api/types';
 import { StatusBadge } from '@/shared/components';
 import { questionStatus, versionOrigin } from '@/shared/enums';
 import { OptionList } from './OptionList';
-import { QuestionSources } from './QuestionSources';
+import { QuestionExplanation } from './QuestionSources';
 
 export type ReviewActionKind = 'accept-fix' | 'keep' | 'regenerate' | 'edit' | 'history';
 
@@ -124,15 +124,11 @@ export function QuestionCard({
       <Stack gap="sm">
         <Text style={{ whiteSpace: 'pre-wrap' }}>{question.questionText}</Text>
         <OptionList options={question.options} sources={question.sources} />
-        {question.explanation && (
-          <Text size="sm" c="dimmed">
-            <Text span fw={500} size="sm">
-              Explanation:{' '}
-            </Text>
-            {question.explanation}
-          </Text>
-        )}
-        <QuestionSources sources={question.sources} sourceChunkIds={question.sourceChunkIds} />
+        <QuestionExplanation
+          explanation={question.explanation}
+          sources={question.sources}
+          sourceChunkIds={question.sourceChunkIds}
+        />
       </Stack>
     </Card>
   );
