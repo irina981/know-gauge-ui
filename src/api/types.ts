@@ -15,6 +15,7 @@ export type DocumentDto = Schemas['DocumentDto'];
 
 export type TestDto = Schemas['TestDto'];
 export type TestInput = Schemas['TestInput'];
+export type QuestionSourceDto = Schemas['QuestionSourceDto'];
 export type TestQuestionDto = Schemas['TestQuestionDto'];
 export type TestQuestionOptionDto = Schemas['TestQuestionOptionDto'];
 export type TestQuestionVersionDto = Schemas['TestQuestionVersionDto'];

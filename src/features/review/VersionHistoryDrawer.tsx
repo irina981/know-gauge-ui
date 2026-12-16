@@ -5,6 +5,7 @@ import { ErrorAlert, PageLoader, StatusBadge } from '@/shared/components';
 import { versionOrigin } from '@/shared/enums';
 import { formatDateTime } from '@/shared/format';
 import { OptionList } from './OptionList';
+import { QuestionSources } from './QuestionSources';
 
 /** All versions of one question, newest first. Versions are immutable; each review action adds one. */
 export function VersionHistoryDrawer({
@@ -54,12 +55,13 @@ export function VersionHistoryDrawer({
                   <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
                     {v.questionText}
                   </Text>
-                  <OptionList options={v.options} />
+                  <OptionList options={v.options} sources={v.sources} />
                   {v.explanation && (
                     <Text size="xs" c="dimmed">
                       Explanation: {v.explanation}
                     </Text>
                   )}
+                  <QuestionSources sources={v.sources} sourceChunkIds={v.sourceChunkIds} />
                 </Stack>
               </Accordion.Panel>
             </Accordion.Item>

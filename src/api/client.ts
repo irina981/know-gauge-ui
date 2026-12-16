@@ -133,13 +133,14 @@ async function fetchFile(url: string): Promise<Blob> {
   return response.blob();
 }
 
-/** Opens a file from the API in a new tab (the browser shows PDFs itself). */
+/** Opens a file from the API in a new tab (the browser shows PDFs itself, at the page of a `#page=3` in `url`). */
 export async function openFileInNewTab(url: string): Promise<void> {
   // Opened before the download starts, so the browser doesn't treat it as an unrequested pop-up.
   const tab = window.open('', '_blank');
   const objectUrl = URL.createObjectURL(await fetchFile(url));
-  if (tab) tab.location.href = objectUrl;
-  else window.location.href = objectUrl;
+  const target = objectUrl + new URL(url, window.location.href).hash;
+  if (tab) tab.location.href = target;
+  else window.location.href = target;
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 

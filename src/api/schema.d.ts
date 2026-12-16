@@ -1037,6 +1037,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/tenant/audit-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the workspace's audit events (filtered, paged)
+     * @description Who added, changed or removed a user of the current organization workspace, or changed its configuration, newest first, for 12 months (ADR024). Changed limits are left out, an application admin is not named (actorType ADMINISTRATOR), and neither is another workspace a user came from or went to. from (inclusive) and to (exclusive) are ISO 8601 instants; actor matches the name or email of who did it, object that of the user or the name of the workspace it was done to; action is CREATE, UPDATE or DELETE; objectType is USER or TENANT (a workspace). Sort by occurredAt. An ADMIN reads those of any workspace with X-KG-Tenant (ADR013).
+     */
+    get: operations['tenantAuditEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/public/tests/{testToken}': {
     parameters: {
       query?: never;
@@ -1422,6 +1442,26 @@ export interface paths {
      * @description Read-only: the embedding model, its vector size, its price in the price catalog and the stored embeddings per model. Changing the model means re-ingesting every document, so it is set in the properties files (kg.embedding.openai.model).
      */
     get: operations['embedding'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/audit-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List audit events (filtered, paged)
+     * @description Who created, changed or deleted a user or workspace, newest first, for 12 months (ADR024). from (inclusive) and to (exclusive) are ISO 8601 instants; actor matches the name or email of who did it, object that of the user or the name of the workspace it was done to; action is CREATE, UPDATE or DELETE; objectType is USER or TENANT (a workspace); tenantId keeps the events of one workspace. Sort by occurredAt.
+     */
+    get: operations['auditEvents'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1953,6 +1993,35 @@ export interface components {
       /** @description Optional review comment, kept in the history */
       comment?: string;
     };
+    /** @description Where a passage behind a question comes from */
+    QuestionSourceDto: {
+      /**
+       * Format: int64
+       * @description The passage (chunk), as in sourceChunkIds and in a verifier's reason ("Source 411")
+       * @example 411
+       */
+      chunkId?: number;
+      /**
+       * Format: int64
+       * @description The document; null, like the values below, when it was deleted
+       * @example 12
+       */
+      documentId?: number;
+      /** @description The document's title, else its file name */
+      documentTitle?: string;
+      /**
+       * Format: int32
+       * @description First page of the passage, from 1
+       * @example 3
+       */
+      startPage?: number;
+      /**
+       * Format: int32
+       * @description Last page of the passage
+       * @example 4
+       */
+      endPage?: number;
+    };
     /** @description A question of a test, showing its current version */
     TestQuestionDto: {
       /**
@@ -2026,6 +2095,8 @@ export interface components {
        *     ]
        */
       sourceChunkIds?: number[];
+      /** @description The passages of sourceChunkIds by document and page, then any other passage a verifier's reason names */
+      sources?: components['schemas']['QuestionSourceDto'][];
     };
     /** @description One answer option of a question version */
     TestQuestionOptionDto: {
@@ -2798,6 +2869,8 @@ export interface components {
       explanation?: string;
       /** @description Grounding chunk ids */
       sourceChunkIds?: number[];
+      /** @description The passages of sourceChunkIds by document and page, then any other passage a verifier's reason names */
+      sources?: components['schemas']['QuestionSourceDto'][];
       /**
        * Format: date-time
        * @description Creation time (UTC)
@@ -3028,6 +3101,78 @@ export interface components {
       /** @description Models the user used that have no token price yet */
       unpricedModels?: string[];
     };
+    Pageable: {
+      /** Format: int32 */
+      page?: number;
+      /** Format: int32 */
+      size?: number;
+      sort?: string[];
+    };
+    /** @description One changed value of an audit event */
+    AuditChangeDto: {
+      /** @description tenant, role, admin or active of a user, type of a workspace, or a setting's key */
+      name?: string;
+      /** @description The setting's label; null for the other values */
+      label?: string;
+      /** @description The old value (a workspace by its name); null if there was none, or it is another workspace that may not be shown */
+      from?: string;
+      /** @description The new value, likewise */
+      to?: string;
+    };
+    /** @description Who did what to which user or workspace (ADR024). Names are the last known ones, also of deleted users and workspaces */
+    AuditEventDto: {
+      /** Format: int64 */
+      id?: number;
+      /** Format: date-time */
+      occurredAt?: string;
+      /**
+       * @description USER, SYSTEM (a sign-in or a job), or ADMINISTRATOR: an application admin, whom a workspace's own log does not name
+       * @enum {string}
+       */
+      actorType?: 'USER' | 'SYSTEM' | 'ADMINISTRATOR';
+      /**
+       * Format: int64
+       * @description Who did it; null unless actorType is USER
+       */
+      actorUserId?: number;
+      actorName?: string;
+      /** @description Whether the actor's account was deleted since */
+      actorDeleted?: boolean;
+      /** @enum {string} */
+      action?: 'CREATE' | 'UPDATE' | 'DELETE';
+      /**
+       * @description TENANT is a workspace
+       * @enum {string}
+       */
+      objectType?: 'USER' | 'TENANT';
+      /** Format: int64 */
+      objectId?: number;
+      objectName?: string;
+      objectDeleted?: boolean;
+      /**
+       * Format: int64
+       * @description The workspace it happened in
+       */
+      tenantId?: number;
+      tenantName?: string;
+      tenantDeleted?: boolean;
+      /** @description What changed; empty for a deletion */
+      changes?: components['schemas']['AuditChangeDto'][];
+    };
+    PageMetadata: {
+      /** Format: int64 */
+      size?: number;
+      /** Format: int64 */
+      number?: number;
+      /** Format: int64 */
+      totalElements?: number;
+      /** Format: int64 */
+      totalPages?: number;
+    };
+    PagedModelAuditEventDto: {
+      content?: components['schemas']['AuditEventDto'][];
+      page?: components['schemas']['PageMetadata'];
+    };
     /** @description What a participant sees before starting a test from a link */
     PublicTestDto: {
       /**
@@ -3198,23 +3343,6 @@ export interface components {
        * @example 3
        */
       ingestedDocuments?: number;
-    };
-    Pageable: {
-      /** Format: int32 */
-      page?: number;
-      /** Format: int32 */
-      size?: number;
-      sort?: string[];
-    };
-    PageMetadata: {
-      /** Format: int64 */
-      size?: number;
-      /** Format: int64 */
-      number?: number;
-      /** Format: int64 */
-      totalElements?: number;
-      /** Format: int64 */
-      totalPages?: number;
     };
     PagedModelDocumentDto: {
       content?: components['schemas']['DocumentDto'][];
@@ -6056,6 +6184,61 @@ export interface operations {
       };
     };
   };
+  tenantAuditEvents: {
+    parameters: {
+      query: {
+        from?: string;
+        to?: string;
+        actor?: string;
+        action?: string;
+        objectType?: string;
+        object?: string;
+        pageable: components['schemas']['Pageable'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Events returned */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+      /** @description Unknown action, object type or sort property */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+      /** @description Not a TENANT_ADMIN, or not an organization workspace */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+    };
+  };
   getTest: {
     parameters: {
       query?: never;
@@ -6702,6 +6885,62 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['EmbeddingInfoDto'];
+        };
+      };
+    };
+  };
+  auditEvents: {
+    parameters: {
+      query: {
+        from?: string;
+        to?: string;
+        actor?: string;
+        action?: string;
+        objectType?: string;
+        object?: string;
+        tenantId?: number;
+        pageable: components['schemas']['Pageable'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Events returned */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+      /** @description Unknown action, object type or sort property */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
+        };
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['PagedModelAuditEventDto'];
         };
       };
     };

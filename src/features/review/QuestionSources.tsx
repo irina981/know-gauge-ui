@@ -1,0 +1,161 @@
+import { Fragment, type ReactNode } from 'react';
+import { Anchor, Text, Tooltip } from '@mantine/core';
+import { IconAlertTriangle } from '@tabler/icons-react';
+import { fileLinksNeedToken, openFileInNewTab } from '@/api/client';
+import { documentPreviewUrl } from '@/api/documents';
+import type { QuestionSourceDto } from '@/api/types';
+
+const DELETED = 'a deleted document';
+
+/** "page 2" or "pages 1–3, 5": the pages of all the passages, each once. */
+function pagesOf(sources: QuestionSourceDto[]): string | undefined {
+  const ranges: [number, number][] = [];
+  const known = sources.filter((s) => s.startPage != null);
+  for (const { startPage, endPage } of known.sort((a, b) => a.startPage! - b.startPage!)) {
+    const [from, to] = [startPage!, Math.max(startPage!, endPage ?? startPage!)];
+    const last = ranges.at(-1);
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else ranges.push([from, to]);
+  }
+  if (!ranges.length) return undefined;
+  const single = ranges.length === 1 && ranges[0][0] === ranges[0][1];
+  return `${single ? 'page' : 'pages'} ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}`;
+}
+
+/**
+ * Document and pages of passages of one document, as a link to the first of the pages in the PDF. With a `quote` the
+ * quote is the link, and document and pages show on hover.
+ */
+function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: string }) {
+  const { documentId, documentTitle } = sources[0];
+  const label =
+    documentId == null
+      ? DELETED
+      : [documentTitle ?? 'Untitled document', pagesOf(sources)].filter(Boolean).join(', ');
+  const firstPage = Math.min(...sources.map((s) => s.startPage ?? 1));
+  const url = documentId != null && `${documentPreviewUrl(documentId)}#page=${firstPage}`;
+  const content = url ? (
+    <Anchor
+      inherit
+      c={quote ? 'dimmed' : undefined}
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(event) => {
+        // With sign-in the file needs the access token, which a plain link can't send.
+        if (!fileLinksNeedToken()) return;
+        event.preventDefault();
+        void openFileInNewTab(url);
+      }}
+    >
+      {quote ?? label}
+    </Anchor>
+  ) : (
+    <span>{quote ?? label}</span>
+  );
+  if (!quote) return content;
+  return (
+    <Tooltip label={label} events={{ hover: true, focus: true, touch: true }}>
+      {content}
+    </Tooltip>
+  );
+}
+
+/** The documents and pages a question was written from. */
+export function QuestionSources({
+  sources,
+  sourceChunkIds,
+}: {
+  sources?: QuestionSourceDto[];
+  sourceChunkIds?: number[];
+}) {
+  // The others are only named in a verifier's reason.
+  const cited = (sources ?? []).filter((s) => sourceChunkIds?.includes(s.chunkId!));
+  if (!cited.length) return null;
+  // Each document once. Deleted ones are not told apart.
+  const documents = new Map<number | undefined, QuestionSourceDto[]>();
+  for (const source of cited) {
+    const key = source.documentId ?? undefined;
+    documents.set(key, [...(documents.get(key) ?? []), source]);
+  }
+  return (
+    <Text size="sm" c="dimmed">
+      <Text span fw={500} size="sm">
+        {documents.size > 1 ? 'Sources' : 'Source'}:{' '}
+      </Text>
+      {[...documents].map(([documentId, passages], i) => (
+        <Fragment key={documentId ?? 'deleted'}>
+          {i > 0 && ' · '}
+          <SourceLink sources={passages} />
+        </Fragment>
+      ))}
+    </Text>
+  );
+}
+
+/** "Source 411", "source chunk 411", "Sources 411 and 412": how the verifier names the passages it was given. */
+const SOURCE_IDS =
+  /\b(?:sources?|chunks?)(?:\s+chunks?)?(?:\s+ids?)?\s*#?(\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*)\b/gi;
+
+/** Text with the ids of its sources shown as document and page. */
+function SourcedText({ text, sources }: { text: string; sources?: QuestionSourceDto[] }) {
+  // Without the sources nothing is known about the ids, also not that a document was deleted.
+  if (!sources) return <>{text}</>;
+  const byId = new Map(sources.map((s) => [String(s.chunkId), s]));
+  const parts: ReactNode[] = [];
+  let end = 0;
+  for (const match of text.matchAll(SOURCE_IDS)) {
+    parts.push(text.slice(end, match.index));
+    // Odd parts are the numbers, even ones the text between them.
+    match[1].split(/(\d+)/).forEach((part, i) => {
+      const source = byId.get(part);
+      if (i % 2 && source) parts.push(<SourceLink sources={[source]} />);
+      else parts.push(i % 2 ? DELETED : part);
+    });
+    end = match.index + match[0].length;
+  }
+  parts.push(text.slice(end));
+  return parts.map((part, i) => <Fragment key={i}>{part}</Fragment>);
+}
+
+/** The usual shape of a reason: Source 411 states: 'quote' conclusion. */
+const QUOTE = /^source\s+(\d+)\s+states:\s*(['"])(.+?)\2(?:\s+(.*))?$/is;
+/** The conclusion that only repeats that the option was flagged. */
+const CONFIRMS = /^this confirms (?:that )?the answer is (?:fully )?correct\.?$/i;
+
+/** Why the verifier flagged an option: its quote, linked to the source, or the plain text of any other reason. */
+export function FlagReason({ reason, sources }: { reason?: string; sources?: QuestionSourceDto[] }) {
+  const [, id, , quote, conclusion] = reason?.trim().match(QUOTE) ?? [];
+  const source = sources?.find((s) => String(s.chunkId) === id);
+  const quoted = quote && source;
+  const rest = quoted ? conclusion : reason;
+  return (
+    <>
+      <Text size="xs">
+        <IconAlertTriangle
+          size={14}
+          color="var(--mantine-color-orange-6)"
+          style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+        />
+        <Text
+          span
+          inherit
+          fw={500}
+          c="light-dark(var(--mantine-color-orange-8), var(--mantine-color-orange-3))"
+        >
+          This answer may be correct too{quoted && ': '}
+        </Text>
+        {quoted && (
+          <Text span inherit fs="italic">
+            <SourceLink sources={[source]} quote={quote} />
+          </Text>
+        )}
+      </Text>
+      {rest && !CONFIRMS.test(rest) && (
+        <Text size="xs" c="dimmed">
+          <SourcedText text={rest} sources={sources} />
+        </Text>
+      )}
+    </>
+  );
+}
