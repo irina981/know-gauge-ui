@@ -58,8 +58,9 @@ export function OptionList({
                   <FlagReason reason={option.flagReason} sources={sources} />
                   {option.suggestedText && (
                     <Text size="xs">
-                      <Text span size="xs" c="dimmed">
-                        Suggested:{' '}
+                      {/* The green of the correct answer's check mark and of the Accept fix button. */}
+                      <Text span size="xs" fw={600} c="var(--mantine-color-teal-light-color)">
+                        Suggested fix:{' '}
                       </Text>
                       {option.suggestedText}
                     </Text>

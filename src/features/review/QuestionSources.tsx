@@ -137,11 +137,12 @@ export function FlagReason({ reason, sources }: { reason?: string; sources?: Que
           color="var(--mantine-color-orange-6)"
           style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
         />
+        {/* Like the Needs review badge: its text color, in dark mode its tint, as its text is almost white there. */}
         <Text
           span
           inherit
-          fw={500}
-          c="light-dark(var(--mantine-color-orange-8), var(--mantine-color-orange-3))"
+          fw={600}
+          c="light-dark(var(--mantine-color-orange-light-color), var(--mantine-color-orange-3))"
         >
           This answer may be correct too{quoted && ': '}
         </Text>
