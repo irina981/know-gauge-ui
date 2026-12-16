@@ -12,6 +12,7 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
+import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import {
   IconBuildingWarehouse,
@@ -20,13 +21,15 @@ import {
   IconPlayerPause,
   IconPlayerPlay,
   IconSearch,
+  IconShieldCheck,
+  IconShieldOff,
   IconUsers,
 } from '@tabler/icons-react';
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/account';
 import { OPEN_OWN_WORKSPACE, rememberViewedFrom } from '@/app/viewedWorkspace';
-import { useSetUserActive, useTenantList, useUserList } from '@/api/admin';
+import { useSetUserActive, useSetUserAdmin, useTenantList, useUserList } from '@/api/admin';
 import type { UserSummaryDto } from '@/api/types';
 import { EmptyState, ErrorAlert, PageHeader, PageLoader } from '@/shared/components';
 import { confirmDelete } from '@/shared/confirm';
@@ -99,6 +102,21 @@ function deactivationBlockedReason(user: UserSummaryDto, myId?: number) {
   return undefined;
 }
 
+/**
+ * Why this user's application admin role cannot be changed (KG-72), as the API would refuse it; undefined when it can.
+ * Only the API knows the default admins, whose role it never revokes; its refusal is then shown.
+ */
+function adminChangeBlockedReason(user: UserSummaryDto, myId?: number) {
+  if (user.roles?.includes('ADMIN')) {
+    return user.userId === myId ? 'You cannot revoke your own admin role.' : undefined;
+  }
+  if (user.tenantType !== 'PERSONAL') {
+    return 'Only the user of a personal workspace can become an application admin.';
+  }
+  if (isDeactivated(user)) return 'This user is deactivated. Reactivate them first.';
+  return undefined;
+}
+
 /** Stops a click in the actions cell (or in the menu opened from it) from opening the row's workspace. */
 const keepInCell = (event: MouseEvent) => event.stopPropagation();
 
@@ -116,6 +134,7 @@ export function UsersPage() {
   const [admin, setAdmin] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const setActive = useSetUserActive();
+  const setUserAdmin = useSetUserAdmin();
   const [page, setPage] = useState(0);
   // A new filter, order or page size starts at the first page.
   const { sort, changeSort } = useSort<ColumnKey>({ key: 'name', ascending: true }, () => setPage(0));
@@ -184,6 +203,45 @@ export function UsersPage() {
       message: `${name} can no longer sign in or use their workspace until you reactivate them. Their account and everything they created stay.`,
       confirmLabel: 'Deactivate',
       onConfirm: () => changeActive(user, false),
+    });
+  };
+
+  const changeAdmin = (user: UserSummaryDto, makeAdmin: boolean) => {
+    const name = user.displayName || user.email || `User ${user.userId}`;
+    setUserAdmin.mutate(
+      { userId: user.userId!, admin: makeAdmin },
+      {
+        onSuccess: () =>
+          notifications.show({
+            color: 'teal',
+            message: makeAdmin
+              ? `${name} is now an application admin`
+              : `${name} is no longer an application admin`,
+          }),
+      },
+    );
+  };
+  const confirmGrantAdmin = (user: UserSummaryDto) => {
+    const name = user.displayName || user.email || `User ${user.userId}`;
+    modals.openConfirmModal({
+      title: `Make ${name} an application admin?`,
+      children: (
+        <Text size="sm">
+          {name} will be able to see every workspace, manage users, workspaces and system settings, and make
+          others admins. Their own workspace will have no limits.
+        </Text>
+      ),
+      labels: { confirm: 'Make admin', cancel: 'Cancel' },
+      onConfirm: () => changeAdmin(user, true),
+    });
+  };
+  const confirmRevokeAdmin = (user: UserSummaryDto) => {
+    const name = user.displayName || user.email || `User ${user.userId}`;
+    confirmDelete({
+      title: `Revoke the admin role of ${name}?`,
+      message: `${name} can no longer administer KnowGauge. They keep their workspace, with the limits it has now, and everything in it.`,
+      confirmLabel: 'Revoke',
+      onConfirm: () => changeAdmin(user, false),
     });
   };
 
@@ -278,6 +336,8 @@ export function UsersPage() {
                 {users.map((user) => {
                   const name = user.displayName || user.email || `User ${user.userId}`;
                   const blocked = deactivationBlockedReason(user, me?.userId);
+                  const isAdmin = !!user.roles?.includes('ADMIN');
+                  const adminBlocked = adminChangeBlockedReason(user, me?.userId);
                   return (
                     <Table.Tr
                       key={user.userId}
@@ -360,7 +420,10 @@ export function UsersPage() {
                               variant="subtle"
                               color="gray"
                               aria-label={`Actions for ${name}`}
-                              loading={setActive.isPending && setActive.variables?.userId === user.userId}
+                              loading={
+                                (setActive.isPending && setActive.variables?.userId === user.userId) ||
+                                (setUserAdmin.isPending && setUserAdmin.variables?.userId === user.userId)
+                              }
                             >
                               <IconDots size={18} />
                             </ActionIcon>
@@ -372,7 +435,34 @@ export function UsersPage() {
                             >
                               Open their workspace
                             </Menu.Item>
-                            {/* A disabled item gets no hover events, so the tooltip sits on a wrapper. */}
+                            {/* A disabled item gets no hover events, so the tooltips sit on wrappers. */}
+                            <Tooltip
+                              label={adminBlocked}
+                              disabled={!adminBlocked}
+                              position="left"
+                              multiline
+                              w={260}
+                            >
+                              <div>
+                                {isAdmin ? (
+                                  <Menu.Item
+                                    leftSection={<IconShieldOff size={16} />}
+                                    disabled={!!adminBlocked}
+                                    onClick={() => confirmRevokeAdmin(user)}
+                                  >
+                                    Revoke application admin
+                                  </Menu.Item>
+                                ) : (
+                                  <Menu.Item
+                                    leftSection={<IconShieldCheck size={16} />}
+                                    disabled={!!adminBlocked}
+                                    onClick={() => confirmGrantAdmin(user)}
+                                  >
+                                    Make application admin
+                                  </Menu.Item>
+                                )}
+                              </div>
+                            </Tooltip>
                             <Tooltip label={blocked} disabled={!blocked} position="left" multiline w={260}>
                               <div>
                                 {isDeactivated(user) ? (

@@ -99,6 +99,27 @@ export function useSetUserActive() {
   });
 }
 
+/**
+ * Makes the user of a personal workspace an application admin or takes the role back (KG-72); it applies at once.
+ * Refused (409) for yourself and for a default admin, which the application is configured with.
+ */
+export function useSetUserAdmin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, admin }: { userId: number; admin: boolean }) =>
+      unwrapVoid(
+        admin
+          ? api.PUT('/api/admin/users/{userId}/roles/ADMIN', { params: { path: { userId } } })
+          : api.DELETE('/api/admin/users/{userId}/roles/ADMIN', { params: { path: { userId } } }),
+      ),
+    // Granting also removes the limits of the user's workspace, which the workspace list shows.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.users });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.tenants });
+    },
+  });
+}
+
 /** A shared library an admin may add topics to (ADR015). */
 export interface LibraryChoice {
   id: number;

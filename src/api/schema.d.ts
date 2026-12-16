@@ -118,6 +118,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/users/{userId}/roles/ADMIN': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Make a user an application admin
+     * @description Grants the ADMIN role (KG-72). Only to the active user of a personal workspace, never to a member of an organization. They keep their workspace and their role in it, and the workspace gets no limits. Applies at once, also to a token issued before.
+     */
+    put: operations['grantAdmin'];
+    post?: never;
+    /**
+     * Take the application admin role back
+     * @description Revokes the ADMIN role (KG-72). The user keeps their workspace, with the limits it has now, and their role in it. Applies at once, also to a token issued before. Never from yourself, the last admin, or a default admin (an email the application is configured with).
+     */
+    delete: operations['revokeAdmin'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/tenants/{id}/settings': {
     parameters: {
       query?: never;
@@ -3705,6 +3729,102 @@ export interface operations {
       };
     };
   };
+  grantAdmin: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Granted, or already an application admin */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A user who is not in a personal workspace, or a deactivated one */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  revokeAdmin: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Revoked, or not an application admin */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an ADMIN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such user */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Yourself, a default admin or the last admin */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   tenantSettings_1: {
     parameters: {
       query?: never;
@@ -5048,7 +5168,7 @@ export interface operations {
           '*/*': components['schemas']['TenantJoinedDto'];
         };
       };
-      /** @description Accepted by someone else, or the personal workspace has another owner */
+      /** @description Accepted by someone else, the personal workspace has another owner, or an application admin would join an organization (KG-72) */
       409: {
         headers: {
           [name: string]: unknown;
