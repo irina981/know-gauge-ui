@@ -5,11 +5,9 @@ import {
   Collapse,
   Group,
   Loader,
-  MultiSelect,
   NumberInput,
   Overlay,
   Paper,
-  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -30,21 +28,15 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useTopicDocuments } from '@/api/documents';
+import { documentName, useAllIngestedDocuments } from '@/api/documents';
 import { useGenerateTest, useTestDefaults } from '@/api/tests';
-import {
-  focusSuggestionsFor,
-  useDevFocusSuggestions,
-  useIngestedDocumentCounts,
-  useTopicTree,
-  type TopicTree,
-} from '@/api/topics';
+import { focusSuggestionsFor, useDevFocusSuggestions, useTopicTree, type TopicTree } from '@/api/topics';
 import type { DocumentDto, TestInput } from '@/api/types';
 import { ANSWER_CARDINALITIES, COVERAGE_MODES, DIFFICULTIES, LANGUAGES } from '@/shared/enums';
 import { PageHeader } from '@/shared/components';
 import { formatDuration } from '@/shared/format';
 import { useNow } from '@/shared/useNow';
-import { TopicTreePicker } from './TopicTreePicker';
+import { SourceTreePicker } from './SourceTreePicker';
 
 /** "A", "A & B" or "A, B +3 more". */
 function joinNames(names: string[]): string {
@@ -57,13 +49,10 @@ function joinNames(names: string[]): string {
  * The backend requires a name but doesn't invent one; the user can overwrite this suggestion.
  */
 function suggestTestName(v: FormValues, tree: TopicTree | undefined, docs: DocumentDto[]): string {
-  const sourceNames =
-    v.source === 'topics'
-      ? v.topicIds.map((id) => tree?.byId.get(Number(id))?.name).filter((n): n is string => !!n)
-      : v.documentIds
-          .map((id) => docs.find((d) => String(d.id) === id))
-          .map((d) => d?.title || d?.originalFileName)
-          .filter((n): n is string => !!n);
+  const sourceNames = [
+    ...v.topicIds.map((id) => tree?.byId.get(id)?.name),
+    ...v.documentIds.map((id) => docs.find((d) => d.id === id)).map((d) => d && documentName(d)),
+  ].filter((n): n is string => !!n);
   const source = sourceNames.length ? joinNames(sourceNames) : 'New test';
   const difficulty = DIFFICULTIES.find((d) => d.value === v.difficulty)?.label;
   const count = Number(v.questionCount);
@@ -74,10 +63,8 @@ function suggestTestName(v: FormValues, tree: TopicTree | undefined, docs: Docum
 interface FormValues {
   name: string;
   description: string;
-  source: 'topics' | 'documents';
-  topicIds: string[];
-  documentTopicId: string | null;
-  documentIds: string[];
+  topicIds: number[];
+  documentIds: number[];
   questionCount: number | string;
   difficulty: string | null;
   answerCardinality: string | null;
@@ -105,8 +92,8 @@ function toTestInput(v: FormValues): TestInput {
   return {
     name: v.name.trim(),
     description: text(v.description),
-    topicIds: v.source === 'topics' ? v.topicIds.map(Number) : undefined,
-    documentIds: v.source === 'documents' ? v.documentIds.map(Number) : undefined,
+    topicIds: v.topicIds.length ? v.topicIds : undefined,
+    documentIds: v.documentIds.length ? v.documentIds : undefined,
     questionCount: num(v.questionCount),
     difficulty: v.difficulty ?? undefined,
     answerCardinality: v.answerCardinality ?? undefined,
@@ -123,7 +110,6 @@ export function GenerateTestPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { data: tree } = useTopicTree();
-  const { data: ingestedCounts } = useIngestedDocumentCounts();
   const { data: devSuggestions } = useDevFocusSuggestions();
   const generate = useGenerateTest();
   const [advancedOpen, { toggle: toggleAdvanced }] = useDisclosure(false);
@@ -136,9 +122,7 @@ export function GenerateTestPage() {
     initialValues: {
       name: '',
       description: '',
-      source: 'topics',
-      topicIds: presetTopic ? [presetTopic] : [],
-      documentTopicId: presetTopic,
+      topicIds: presetTopic ? [Number(presetTopic)] : [],
       documentIds: [],
       questionCount: 10,
       difficulty: 'MEDIUM',
@@ -155,9 +139,7 @@ export function GenerateTestPage() {
     validate: {
       name: (v) => (v.trim() ? null : 'Enter a name for the test'),
       topicIds: (v, values) =>
-        values.source === 'topics' && v.length === 0 ? 'Pick at least one topic' : null,
-      documentIds: (v, values) =>
-        values.source === 'documents' && v.length === 0 ? 'Pick at least one document' : null,
+        v.length === 0 && values.documentIds.length === 0 ? 'Pick at least one topic or document' : null,
       questionCount: (v) =>
         Number(v) < 1
           ? 'At least 1 question'
@@ -190,32 +172,21 @@ export function GenerateTestPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaults]);
 
-  // Documents of the chosen topic (first 100 is plenty for a picker).
-  const docTopicId = form.values.documentTopicId ? Number(form.values.documentTopicId) : undefined;
+  const documentsByTopic = useAllIngestedDocuments();
+  const documents = [...(documentsByTopic?.values() ?? [])].flat();
+  const chosenDocuments = documents.filter((d) => form.values.documentIds.includes(d.id!));
 
-  // Focus suggestions of the chosen topics (with their parents and sub-topics), for FOCUSED coverage. Only the
+  // Focus suggestions of the chosen topics and the documents' topics (with their parents and sub-topics), for FOCUSED coverage. Only the
   // dev-seeded demo topics have any.
   const focusSuggestions = tree
-    ? focusSuggestionsFor(
-        tree,
-        devSuggestions ?? new Map(),
-        form.values.source === 'topics'
-          ? form.values.topicIds.map(Number)
-          : docTopicId != null
-            ? [docTopicId]
-            : [],
-      )
+    ? focusSuggestionsFor(tree, devSuggestions ?? new Map(), [
+        ...new Set([...form.values.topicIds, ...chosenDocuments.map((d) => d.topicId!)]),
+      ])
     : [];
-  const { data: docs } = useTopicDocuments(docTopicId, 0, 100);
-  const documentOptions = (docs?.content ?? []).map((d) => ({
-    value: String(d.id),
-    label: `${d.title || d.originalFileName}${d.status === 'INGESTED' ? '' : ` (${d.status?.toLowerCase() ?? 'not ingested'})`}`,
-    disabled: d.status !== 'INGESTED',
-  }));
 
   // Test name: suggested from the chosen source and settings until the user types their own.
   const [nameEdited, setNameEdited] = useState(false);
-  const suggestedName = suggestTestName(form.values, tree, docs?.content ?? []);
+  const suggestedName = suggestTestName(form.values, tree, documents);
   useEffect(() => {
     if (!nameEdited) form.setFieldValue('name', suggestedName);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -305,59 +276,19 @@ export function GenerateTestPage() {
                 {...form.getInputProps('description')}
               />
 
-              <div>
-                <Text size="sm" fw={500} mb={4}>
-                  Source
-                </Text>
-                <SegmentedControl
-                  data={[
-                    { value: 'topics', label: 'Topics' },
-                    { value: 'documents', label: 'Specific documents' },
-                  ]}
-                  {...form.getInputProps('source')}
+              {tree ? (
+                <SourceTreePicker
+                  tree={tree}
+                  documents={documentsByTopic}
+                  value={{ topicIds: form.values.topicIds, documentIds: form.values.documentIds }}
+                  onChange={({ topicIds, documentIds }) => {
+                    form.setFieldValue('topicIds', topicIds);
+                    form.setFieldValue('documentIds', documentIds);
+                  }}
+                  error={form.errors.topicIds}
                 />
-              </div>
-
-              {form.values.source === 'topics' ? (
-                tree && ingestedCounts ? (
-                  <TopicTreePicker
-                    tree={tree}
-                    counts={ingestedCounts}
-                    value={form.values.topicIds}
-                    onChange={(v) => form.setFieldValue('topicIds', v)}
-                    error={form.errors.topicIds}
-                  />
-                ) : (
-                  <Loader size="sm" />
-                )
               ) : (
-                <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                  {tree && ingestedCounts ? (
-                    <TopicTreePicker
-                      mode="single"
-                      label="Topic"
-                      description="Its own ingested documents are listed next."
-                      placeholder="Choose a topic"
-                      tree={tree}
-                      counts={ingestedCounts}
-                      value={form.values.documentTopicId ? [form.values.documentTopicId] : []}
-                      onChange={(v) => {
-                        form.setFieldValue('documentTopicId', v[0] ?? null);
-                        form.setFieldValue('documentIds', []);
-                      }}
-                    />
-                  ) : (
-                    <Loader size="sm" />
-                  )}
-                  <MultiSelect
-                    label="Documents"
-                    placeholder={docTopicId ? 'Choose documents' : 'Choose a topic first'}
-                    data={documentOptions}
-                    disabled={!docTopicId}
-                    searchable
-                    {...form.getInputProps('documentIds')}
-                  />
-                </SimpleGrid>
+                <Loader size="sm" />
               )}
 
               <SimpleGrid cols={{ base: 1, sm: 2 }}>

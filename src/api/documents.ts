@@ -2,12 +2,13 @@ import {
   keepPreviousData,
   useMutation,
   useMutationState,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { accountKeys } from './account';
 import { api, postMultipart, unwrap, unwrapVoid } from './client';
-import { topicKeys } from './topics';
+import { topicKeys, useIngestedDocumentCounts } from './topics';
 import type { DocumentDto, Page } from './types';
 
 export const documentKeys = {
@@ -15,6 +16,9 @@ export const documentKeys = {
   byTopic: (topicId: number) => ['documents', 'topic', topicId] as const,
   page: (topicId: number, page: number, size: number) => ['documents', 'topic', topicId, page, size] as const,
 };
+
+/** The title, or the file name of a document without one. */
+export const documentName = (doc: DocumentDto) => doc.title || doc.originalFileName || `Document ${doc.id}`;
 
 /**
  * Ingestion can only be started for UPLOADED or FAILED documents; the server answers 409 otherwise
@@ -32,6 +36,17 @@ function documentsPollInterval(docs: DocumentDto[] | undefined): number | false 
   return false;
 }
 
+async function fetchTopicDocuments(topicId: number, page: number, size: number): Promise<Page<DocumentDto>> {
+  const data = await unwrap(
+    api.GET('/api/content/documents/all/{topicId}', {
+      params: { path: { topicId }, query: { pageable: { page, size } } },
+      // Spring reads page/size as plain query parameters, not as a nested "pageable" object.
+      querySerializer: () => `page=${page}&size=${size}`,
+    }),
+  );
+  return data as unknown as Page<DocumentDto>;
+}
+
 /** One page of a topic's documents (page is 0-based, like Spring). */
 export function useTopicDocuments(topicId: number | undefined, page: number, size: number) {
   return useQuery({
@@ -39,17 +54,42 @@ export function useTopicDocuments(topicId: number | undefined, page: number, siz
     enabled: topicId != null,
     placeholderData: keepPreviousData,
     refetchInterval: (query) => documentsPollInterval(query.state.data?.content),
-    queryFn: async () => {
-      const data = await unwrap(
-        api.GET('/api/content/documents/all/{topicId}', {
-          params: { path: { topicId: topicId! }, query: { pageable: { page, size } } },
-          // Spring reads page/size as plain query parameters, not as a nested "pageable" object.
-          querySerializer: () => `page=${page}&size=${size}`,
-        }),
-      );
-      return data as unknown as Page<DocumentDto>;
-    },
+    queryFn: () => fetchTopicDocuments(topicId!, page, size),
   });
+}
+
+/** Plenty for a picker: more documents than this in one topic are not offered. */
+const PICKER_SIZE = 500;
+
+/**
+ * The ingested documents of each of the topics, by topic id; undefined until all are loaded. The API lists documents per
+ * topic only, so this is one request per topic: pass only topics that have ingested documents.
+ */
+function useIngestedDocuments(topicIds: number[]): Map<number, DocumentDto[]> | undefined {
+  return useQueries({
+    queries: topicIds.map((topicId) => ({
+      queryKey: documentKeys.page(topicId, 0, PICKER_SIZE),
+      queryFn: () => fetchTopicDocuments(topicId, 0, PICKER_SIZE),
+    })),
+    combine: (results) =>
+      results.some((r) => r.isPending)
+        ? undefined
+        : new Map(
+            results.map((r, i) => [
+              topicIds[i],
+              (r.data?.content ?? []).filter((d) => d.status === 'INGESTED'),
+            ]),
+          ),
+  });
+}
+
+/** {@link useIngestedDocuments} of every topic that has any: all documents a test can be generated from. */
+export function useAllIngestedDocuments(): Map<number, DocumentDto[]> | undefined {
+  const { data: counts } = useIngestedDocumentCounts();
+  const documents = useIngestedDocuments(
+    [...(counts ?? [])].filter(([, count]) => count > 0).map(([topicId]) => topicId),
+  );
+  return counts && documents;
 }
 
 /** Download URL. A plain link is enough; the browser handles the file. */
