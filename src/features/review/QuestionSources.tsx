@@ -23,10 +23,10 @@ function pagesOf(sources: QuestionSourceDto[]): string | undefined {
 }
 
 /**
- * Document and pages of passages of one document, as a link to the first of the pages in the PDF. With a `quote` (or
- * another text taken from them) that text is the link, and document and pages show on hover.
+ * Document and pages of passages of one document, as a link to the first of the pages in the PDF. With a `text`
+ * written from them that text is the link, and document and pages show on hover.
  */
-function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: string }) {
+function SourceLink({ sources, text }: { sources: QuestionSourceDto[]; text?: string }) {
   const { documentId, documentTitle } = sources[0];
   const label =
     documentId == null
@@ -37,7 +37,7 @@ function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: 
   const content = url ? (
     <Anchor
       inherit
-      c={quote ? 'dimmed' : undefined}
+      c={text ? 'dimmed' : undefined}
       href={url}
       target="_blank"
       rel="noreferrer"
@@ -48,12 +48,12 @@ function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: 
         void openFileInNewTab(url);
       }}
     >
-      {quote ?? label}
+      {text ?? label}
     </Anchor>
   ) : (
-    <span>{quote ?? label}</span>
+    <span>{text ?? label}</span>
   );
-  if (!quote) return content;
+  if (!text) return content;
   return (
     <Tooltip label={label} events={{ hover: true, focus: true, touch: true }}>
       {content}
@@ -62,7 +62,7 @@ function SourceLink({ sources, quote }: { sources: QuestionSourceDto[]; quote?: 
 }
 
 /**
- * A question's explanation, linked to the document it was written from, like a verifier's quote. Several documents
+ * A question's explanation, linked to the document it was written from. Several documents
  * don't fit one link, and without an explanation there is none: they are listed in a line instead.
  */
 export function QuestionExplanation({
@@ -93,7 +93,7 @@ export function QuestionExplanation({
             Explanation:{' '}
           </Text>
           <Text span inherit fs="italic">
-            {linked ? <SourceLink sources={passages[0]} quote={explanation} /> : explanation}
+            {linked ? <SourceLink sources={passages[0]} text={explanation} /> : explanation}
           </Text>
         </Text>
       )}
@@ -140,16 +140,15 @@ function SourcedText({ text, sources }: { text: string; sources?: QuestionSource
 }
 
 /** The usual shape of a reason: Source 411 states: 'quote' conclusion. */
-const QUOTE = /^source\s+(\d+)\s+states:\s*(['"])(.+?)\2(?:\s+(.*))?$/is;
-/** The conclusion that only repeats that the option was flagged. */
-const CONFIRMS = /^this confirms (?:that )?the answer is (?:fully )?correct\.?$/i;
+const QUOTE = /^source\s+(?:chunk\s+)?\d+\s+states:\s*(['"])(.+?)\1(?:\s+(.*))?$/is;
+/** The conclusion that only repeats that the option was flagged, e.g. "This makes the original answer fully correct." */
+const CONFIRMS =
+  /^this (?:confirms|makes|means|shows|proves) (?:that )?(?:the|this) (?:original )?answer (?:is )?(?:fully )?correct\.?$/i;
 
-/** Why the verifier flagged an option: its quote, linked to the source, or the plain text of any other reason. */
+/** Why the verifier flagged an option: its quote, or the plain text of any other reason. */
 export function FlagReason({ reason, sources }: { reason?: string; sources?: QuestionSourceDto[] }) {
-  const [, id, , quote, conclusion] = reason?.trim().match(QUOTE) ?? [];
-  const source = sources?.find((s) => String(s.chunkId) === id);
-  const quoted = quote && source;
-  const rest = quoted ? conclusion : reason;
+  const [, , quote, conclusion] = reason?.trim().match(QUOTE) ?? [];
+  const rest = quote ? conclusion : reason;
   return (
     <>
       <Text size="xs">
@@ -165,11 +164,11 @@ export function FlagReason({ reason, sources }: { reason?: string; sources?: Que
           fw={600}
           c="light-dark(var(--mantine-color-orange-light-color), var(--mantine-color-orange-3))"
         >
-          This answer may be correct too{quoted && ': '}
+          This answer may be correct too{quote && ': '}
         </Text>
-        {quoted && (
-          <Text span inherit fs="italic">
-            <SourceLink sources={[source]} quote={quote} />
+        {quote && (
+          <Text span inherit fs="italic" c="dimmed">
+            {quote}
           </Text>
         )}
       </Text>
