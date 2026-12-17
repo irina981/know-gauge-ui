@@ -166,11 +166,7 @@ export function FlagReason({ reason, sources }: { reason?: string; sources?: Que
         >
           This answer may be correct too{quote && ': '}
         </Text>
-        {quote && (
-          <Text span inherit fs="italic" c="dimmed">
-            {quote}
-          </Text>
-        )}
+        {quote}
       </Text>
       {rest && !CONFIRMS.test(rest) && (
         <Text size="xs" c="dimmed">
