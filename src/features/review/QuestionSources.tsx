@@ -139,16 +139,26 @@ function SourcedText({ text, sources }: { text: string; sources?: QuestionSource
   return parts.map((part, i) => <Fragment key={i}>{part}</Fragment>);
 }
 
-/** The usual shape of a reason: Source 411 states: 'quote' conclusion. */
-const QUOTE = /^source\s+(?:chunk\s+)?\d+\s+states:\s*(['"])(.+?)\1(?:\s+(.*))?$/is;
-/** The conclusion that only repeats that the option was flagged, e.g. "This makes the original answer fully correct." */
-const CONFIRMS =
-  /^this (?:confirms|makes|means|shows|proves) (?:that )?(?:the|this) (?:original )?answer (?:is )?(?:fully )?correct\.?$/i;
+/** The usual shape of a reason: Source 411 states: 'quote' conclusion. Also "Source chunk 411", "Source 201 and 202 state". */
+const QUOTE =
+  /^sources?\s+(?:chunks?\s+)?\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*\s+states?:\s*(['"])(.+?)\1(?:\s+(.*))?$/is;
+/** A conclusion that contradicts the flag, e.g. "It is not a summit, so the original answer is false." */
+const CONTRADICTS =
+  /\b(?:answer|statement|it|this)\s+is\s+(?:\w+ly\s+)?(?:false|incorrect|wrong|not\s+(?:\w+ly\s+)?(?:true|correct))\b/i;
+/** The suggested fix is shown right below. */
+const REPLACEMENT = /\s*a clearly false replacement is provided\.?\s*$/i;
 
-/** Why the verifier flagged an option: its quote, or the plain text of any other reason. */
+/**
+ * Why the verifier flagged an option: its quote, or the plain text of any other reason. What follows the quote only
+ * repeats the flag in ever new words ("This makes the original answer TRUE"), so it shows only if it contradicts it.
+ */
 export function FlagReason({ reason, sources }: { reason?: string; sources?: QuestionSourceDto[] }) {
   const [, , quote, conclusion] = reason?.trim().match(QUOTE) ?? [];
-  const rest = quote ? conclusion : reason;
+  const rest = !quote
+    ? reason
+    : conclusion && CONTRADICTS.test(conclusion)
+      ? conclusion.replace(REPLACEMENT, '')
+      : undefined;
   return (
     <>
       <Text size="xs">
@@ -168,7 +178,7 @@ export function FlagReason({ reason, sources }: { reason?: string; sources?: Que
         </Text>
         {quote}
       </Text>
-      {rest && !CONFIRMS.test(rest) && (
+      {rest && (
         <Text size="xs" c="dimmed">
           <SourcedText text={rest} sources={sources} />
         </Text>
