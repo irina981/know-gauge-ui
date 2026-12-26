@@ -90,7 +90,7 @@ export function QuestionExplanation({
       {explanation && (
         <Text size={size} c="dimmed">
           <Text span inherit fw={500}>
-            Explanation:{' '}
+            Source:{' '}
           </Text>
           <Text span inherit fs="italic">
             {linked ? <SourceLink sources={passages[0]} text={explanation} /> : explanation}
