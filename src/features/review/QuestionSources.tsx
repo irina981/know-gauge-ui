@@ -139,50 +139,30 @@ function SourcedText({ text, sources }: { text: string; sources?: QuestionSource
   return parts.map((part, i) => <Fragment key={i}>{part}</Fragment>);
 }
 
-/** The usual shape of a reason: Source 411 states: 'quote' conclusion. Also "Source chunk 411", "Source 201 and 202 state". */
-const QUOTE =
-  /^sources?\s+(?:chunks?\s+)?\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*\s+states?:\s*(['"])(.+?)\1(?:\s+(.*))?$/is;
-/** A conclusion that contradicts the flag, e.g. "It is not a summit, so the original answer is false." */
-const CONTRADICTS =
-  /\b(?:answer|statement|it|this)\s+is\s+(?:\w+ly\s+)?(?:false|incorrect|wrong|not\s+(?:\w+ly\s+)?(?:true|correct))\b/i;
-/** The suggested fix is shown right below. */
-const REPLACEMENT = /\s*a clearly false replacement is provided\.?\s*$/i;
+/** How the verifier starts most reasons: "Source 411 states: ", "Source 201 and 202 state: " or "The source states: ". */
+const SOURCE_START =
+  /^(?:the\s+)?sources?(?:\s+chunks?)?(?:\s+\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*)?\s+states?:\s*/i;
 
-/**
- * Why the verifier flagged an option: its quote, or the plain text of any other reason. What follows the quote only
- * repeats the flag in ever new words ("This makes the original answer TRUE"), so it shows only if it contradicts it.
- */
+/** Why the verifier flagged an option: its whole explanation, also when it contradicts the flag, without that start. */
 export function FlagReason({ reason, sources }: { reason?: string; sources?: QuestionSourceDto[] }) {
-  const [, , quote, conclusion] = reason?.trim().match(QUOTE) ?? [];
-  const rest = !quote
-    ? reason
-    : conclusion && CONTRADICTS.test(conclusion)
-      ? conclusion.replace(REPLACEMENT, '')
-      : undefined;
+  const text = reason?.trim().replace(SOURCE_START, '');
   return (
-    <>
-      <Text size="xs">
-        <IconAlertTriangle
-          size={14}
-          color="var(--mantine-color-orange-6)"
-          style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
-        />
-        {/* Like the Needs review badge: its text color, in dark mode its tint, as its text is almost white there. */}
-        <Text
-          span
-          inherit
-          fw={600}
-          c="light-dark(var(--mantine-color-orange-light-color), var(--mantine-color-orange-3))"
-        >
-          This answer may be correct too{quote && ': '}
-        </Text>
-        {quote}
+    <Text size="xs">
+      <IconAlertTriangle
+        size={14}
+        color="var(--mantine-color-orange-6)"
+        style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+      />
+      {/* Like the Needs review badge: its text color, in dark mode its tint, as its text is almost white there. */}
+      <Text
+        span
+        inherit
+        fw={600}
+        c="light-dark(var(--mantine-color-orange-light-color), var(--mantine-color-orange-3))"
+      >
+        This answer may be correct too{text && ': '}
       </Text>
-      {rest && (
-        <Text size="xs" c="dimmed">
-          <SourcedText text={rest} sources={sources} />
-        </Text>
-      )}
-    </>
+      {text && <SourcedText text={text} sources={sources} />}
+    </Text>
   );
 }
