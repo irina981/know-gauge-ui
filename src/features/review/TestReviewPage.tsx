@@ -293,6 +293,7 @@ export function TestReviewPage() {
             test.difficulty && humanize(test.difficulty),
             test.answerCardinality && humanize(test.answerCardinality),
             test.coverageMode && coverageModeLabel(test.coverageMode),
+            test.avoidRepeats ? 'Avoid repeats' : undefined,
             test.generationModel,
           ]
             .filter(Boolean)

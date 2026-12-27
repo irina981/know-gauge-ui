@@ -1613,8 +1613,8 @@ export interface components {
        */
       difficulty?: string;
       /**
-       * @description Whether repeats were avoided
-       * @example true
+       * @description Whether chunks that earlier tests haven't used were preferred
+       * @example false
        */
       avoidRepeats?: boolean;
       /**
@@ -1923,8 +1923,8 @@ export interface components {
        */
       difficulty?: string;
       /**
-       * @description Avoid repeating already-used questions
-       * @example true
+       * @description Prefer chunks that no question of the workspace's earlier tests was written from; the least used ones are added when too few are left (default false)
+       * @example false
        */
       avoidRepeats?: boolean;
       /**

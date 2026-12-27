@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Button,
+  Checkbox,
   Collapse,
   Group,
   Loader,
@@ -70,6 +71,7 @@ interface FormValues {
   answerCardinality: string | null;
   coverageMode: string | null;
   focusQuery: string;
+  avoidRepeats: boolean;
   language: string | null;
   // advanced
   generationModel: string;
@@ -99,6 +101,7 @@ function toTestInput(v: FormValues): TestInput {
     answerCardinality: v.answerCardinality ?? undefined,
     coverageMode: v.coverageMode ?? undefined,
     focusQuery: v.coverageMode === 'FOCUSED' ? text(v.focusQuery) : undefined,
+    avoidRepeats: v.avoidRepeats,
     language: v.language ?? undefined,
     generationModel: text(v.generationModel),
     promptTemplateId: text(v.promptTemplateId),
@@ -129,6 +132,7 @@ export function GenerateTestPage() {
       answerCardinality: 'SINGLE_CORRECT',
       coverageMode: 'BALANCED_PER_DOC_CHUNKS',
       focusQuery: '',
+      avoidRepeats: false,
       language: 'EN',
       generationModel: '',
       promptTemplateId: '',
@@ -351,6 +355,12 @@ export function GenerateTestPage() {
                   )}
                 </Stack>
               )}
+
+              <Checkbox
+                label="Avoid repeats"
+                description="Prefer text that earlier tests in this workspace haven't used"
+                {...form.getInputProps('avoidRepeats', { type: 'checkbox' })}
+              />
 
               <UnstyledButton onClick={toggleAdvanced}>
                 <Group gap={4}>
